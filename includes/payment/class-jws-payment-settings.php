@@ -70,6 +70,11 @@ class Jws_Payment_Settings {
 			   time the system is switched on. */
 			'checkout_page' => 0,
 
+			/* The coupon box on the checkout. Takes Paid Memberships Pro
+			   discount codes and WooCommerce coupons — see
+			   Jws_Payment_Coupons. */
+			'coupons'       => 1,
+
 			/*
 			 * Which buttons the checkout offers. `card` is the on-page Stripe
 			 * Elements form; `quick_pay` is Stripe's own hosted page;
@@ -564,6 +569,8 @@ class Jws_Payment_Settings {
 
 		$out['checkout_page'] = isset( $raw['checkout_page'] ) ? absint( $raw['checkout_page'] ) : (int) $stored['checkout_page'];
 
+		$out['coupons'] = ! empty( $raw['coupons'] ) ? 1 : 0;
+
 		$allowed         = array_keys( self::method_catalog() );
 		$out['methods']  = isset( $raw['methods'] ) && is_array( $raw['methods'] )
 			? array_values( array_intersect( $allowed, array_map( 'sanitize_key', $raw['methods'] ) ) )
@@ -694,6 +701,8 @@ class Jws_Payment_Settings {
 			'stripe'      => 'Stripe',
 			'paypal'      => 'PayPal',
 			'woocommerce' => 'WooCommerce',
+			/* An order a coupon paid for in full — see complete_free(). */
+			'free'        => esc_html__( 'Coupon', 'jws_streamvid' ),
 		);
 
 		if ( isset( $names[ $gateway ] ) ) {
@@ -1073,6 +1082,18 @@ class Jws_Payment_Settings {
 						<?php endif; ?>
 						<input type="hidden" name="checkout_page" value="<?php echo (int) $page; ?>" />
 						<p class="description"><?php echo esc_html__( 'A normal page holding the [jws_checkout] shortcode. Style it like any other page.', 'jws_streamvid' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php echo esc_html__( 'Coupons', 'jws_streamvid' ); ?></th>
+					<td>
+						<label class="jws-pay-switch">
+							<input type="checkbox" name="coupons" value="1" <?php checked( ! empty( $s['coupons'] ) ); ?> />
+							<span><?php echo esc_html__( 'Show a coupon field on the checkout', 'jws_streamvid' ); ?></span>
+						</label>
+						<p class="description">
+							<?php echo esc_html__( 'Accepts discount codes from Memberships > Discount Codes (membership plans only) and coupons from Marketing > Coupons in WooCommerce (any purchase, first payment only).', 'jws_streamvid' ); ?>
+						</p>
 					</td>
 				</tr>
 			</table>

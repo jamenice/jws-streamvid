@@ -65,6 +65,7 @@
 		this.wcUrl = null;
 
 		this.bindMethodSelection();
+		this.bindCoupon();
 		this.bindSubmit();
 		this.bindModalBridge();
 		this.initStripe();
@@ -94,6 +95,23 @@
 	Checkout.prototype.fail = function (message) {
 		this.reset();
 		this.$error.text(message || config.i18n.generic).prop('hidden', false);
+	};
+
+	/**
+	 * fail() for a server answer. A coupon that stopped working between the
+	 * page being drawn and Pay Now comes back with `reload`: the page is
+	 * drawn again at the full price, with the reason under the coupon box,
+	 * rather than leaving a total on screen the server will not charge.
+	 */
+	Checkout.prototype.failWith = function (response) {
+		var data = response && response.data ? response.data : null;
+
+		if (data && data.reload) {
+			window.location.reload();
+			return;
+		}
+
+		this.fail(data ? data.message : null);
 	};
 
 	Checkout.prototype.start = function () {
@@ -170,6 +188,96 @@
 	};
 
 	/* ---------------------------------------------------------------------- */
+	/* Coupon                                                                  */
+	/* ---------------------------------------------------------------------- */
+
+	/**
+	 * Apply and Remove. Both reload the page on success: the total, the Pay
+	 * Now label, the renewal lines, the card form's amount and the wallet
+	 * sheet all come from the price, and drawing them again on the server
+	 * is the one way they cannot disagree with what will be charged.
+	 */
+	Checkout.prototype.bindCoupon = function () {
+		var self = this;
+		var $box = this.$root.find('.jws-checkout-coupon');
+
+		if (!$box.length) {
+			return;
+		}
+
+		var $input = $box.find('.jws-checkout-coupon-input');
+		var $message = $box.find('.jws-checkout-coupon-message');
+
+		function say(text) {
+			$message.text(text || '').prop('hidden', !text);
+		}
+
+		function send(task, $button) {
+			var code = $.trim(String($input.val() || ''));
+
+			if ('apply' === task && !code) {
+				say(config.i18n.coupon);
+				$input.trigger('focus');
+				return;
+			}
+
+			var label = $button.text();
+
+			$box.addClass('is-busy');
+			$button.prop('disabled', true);
+
+			if ('apply' === task) {
+				$button.text(config.i18n.applying);
+			}
+
+			say('');
+
+			$.ajax({
+				url: config.ajax_url,
+				method: 'POST',
+				dataType: 'json',
+				data: {
+					action: 'jws_payment_coupon',
+					nonce: config.nonce,
+					task: task,
+					code: code
+				}
+			}).done(function (response) {
+				if (response && response.success) {
+					window.location.reload();
+					return;
+				}
+
+				say(response && response.data && response.data.message ? response.data.message : config.i18n.generic);
+				$box.removeClass('is-busy');
+				$button.prop('disabled', false).text(label);
+			}).fail(function () {
+				say(config.i18n.generic);
+				$box.removeClass('is-busy');
+				$button.prop('disabled', false).text(label);
+			});
+		}
+
+		$box.on('click', '.jws-checkout-coupon-apply', function (event) {
+			event.preventDefault();
+			send('apply', $(this));
+		});
+
+		$box.on('click', '.jws-checkout-coupon-remove', function (event) {
+			event.preventDefault();
+			send('remove', $(this));
+		});
+
+		/* Enter in the field applies the code instead of doing nothing. */
+		$input.on('keydown', function (event) {
+			if ('Enter' === event.key) {
+				event.preventDefault();
+				send('apply', $box.find('.jws-checkout-coupon-apply'));
+			}
+		});
+	};
+
+	/* ---------------------------------------------------------------------- */
 	/* The shared Pay Now button                                              */
 	/* ---------------------------------------------------------------------- */
 
@@ -180,6 +288,13 @@
 			event.preventDefault();
 
 			if (self.busy || !self.selected) {
+				return;
+			}
+
+			/* A coupon covers the whole price: the server writes the order,
+			   settles it and answers with the receipt URL. */
+			if ('free' === self.selected) {
+				self.payByRedirect('free');
 				return;
 			}
 
@@ -254,7 +369,7 @@
 				return;
 			}
 
-			self.fail(response && response.data ? response.data.message : null);
+			self.failWith(response);
 		}).fail(function () {
 			self.fail();
 		});
@@ -396,7 +511,7 @@
 				return;
 			}
 
-			self.fail(response && response.data ? response.data.message : null);
+			self.failWith(response);
 		}).fail(function () {
 			self.fail();
 		});
@@ -445,7 +560,7 @@
 				return;
 			}
 
-			self.fail(response && response.data ? response.data.message : null);
+			self.failWith(response);
 		});
 	};
 
@@ -509,7 +624,7 @@
 
 			return self.createOrder(method).then(function (response) {
 				if (!response || !response.success || !response.data || !response.data.clientSecret) {
-					self.fail(response && response.data ? response.data.message : null);
+					self.failWith(response);
 					return null;
 				}
 
@@ -632,7 +747,7 @@
 		this.createOrder(method).then(function (response) {
 			if (!response || !response.success || !response.data || !response.data.clientSecret) {
 				event.complete('fail');
-				self.fail(response && response.data ? response.data.message : null);
+				self.failWith(response);
 				return null;
 			}
 

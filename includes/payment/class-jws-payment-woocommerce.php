@@ -160,6 +160,11 @@ class Jws_Payment_Woocommerce {
 		   hidden field that came pre-filled — see drop_invalid_fields(). */
 		add_filter( 'woocommerce_checkout_posted_data', array( $this, 'drop_invalid_fields' ) );
 
+		/* The coupon was already taken off on our own checkout page, and the
+		   line is priced from the ledger after it; a second coupon here
+		   would discount the same purchase twice — see refuse_coupons(). */
+		add_filter( 'woocommerce_coupon_is_valid', array( $this, 'refuse_coupons' ), 10, 2 );
+
 		/*
 		 * Every way a WooCommerce order becomes paid. They overlap by design —
 		 * a gateway firing payment_complete also moves the status — and
@@ -453,6 +458,25 @@ class Jws_Payment_Woocommerce {
 
 		WC()->cart->empty_cart( true );
 		WC()->cart->add_to_cart( $product_id, 1, 0, array(), array( self::CART_KEY => $ref ) );
+	}
+
+	/**
+	 * Refuses WooCommerce coupons on a cart that holds our line.
+	 *
+	 * The buyer applies coupons on the checkout page before this window
+	 * opens (Jws_Payment_Coupons), and price_line() already charges the
+	 * discounted amount. Thrown rather than returned false so WooCommerce
+	 * shows this message instead of a bare "Coupon is not valid".
+	 *
+	 * @throws Exception When the cart is one of ours.
+	 */
+	public function refuse_coupons( $valid, $coupon ) {
+
+		if ( $valid && self::active_ref() ) {
+			throw new Exception( esc_html__( 'Please apply your coupon on the checkout page before you open this payment window.', 'jws_streamvid' ), 100 );
+		}
+
+		return $valid;
 	}
 
 	/** Never bounce one of our checkouts to the cart page for being empty. */
@@ -904,9 +928,11 @@ class Jws_Payment_Woocommerce {
 			.jws_header, .jws_footer, .backToTop, #svcChatWidget,
 			#jws-rtl-toggle-gear, .jws-toolbar-wap, .jws-title-bar-wrap,
 			.woocommerce-breadcrumb{ display: none !important; }
-			.woocommerce-checkout .woocommerce-form-coupon {
-				border: none !important;
-			}
+			/* Coupons are applied on our own checkout page, before this
+			   window opens — see refuse_coupons(). */
+			.woocommerce-form-coupon-toggle,
+			.woocommerce-checkout .woocommerce-form-coupon,
+			form.checkout_coupon { display: none !important; }
 
 			/* The billing column, and everything that hangs off it: the
 			   "returning customer?" login prompt, the create-an-account box,

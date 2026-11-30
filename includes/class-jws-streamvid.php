@@ -231,6 +231,7 @@ class Jws_Streamvid {
         require_once $payment_dir . 'class-jws-payment-settings.php';
         require_once $payment_dir . 'class-jws-payment-ledger.php';
         require_once $payment_dir . 'class-jws-payment-items.php';
+        require_once $payment_dir . 'class-jws-payment-coupons.php';
         require_once $payment_dir . 'class-jws-payment-orders.php';
         require_once $payment_dir . 'class-jws-payment-subscriptions.php';
         require_once $payment_dir . 'class-jws-payment-fulfillment.php';
@@ -261,6 +262,9 @@ class Jws_Streamvid {
 
         $payment_checkout = new Jws_Payment_Checkout();
         $payment_checkout->register();
+
+        $payment_coupons = new Jws_Payment_Coupons();
+        $payment_coupons->register();
 
         $payment_events = new Jws_Payment_Events();
         $payment_events->register();

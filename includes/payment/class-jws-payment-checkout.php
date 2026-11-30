@@ -257,11 +257,14 @@ class Jws_Payment_Checkout {
 	 */
 	public static function set_cart( $user_id, $type, $item_id, $return_to = '', $app = null ) {
 
+		$type     = sanitize_key( $type );
+		$previous = self::get_cart( $user_id );
+
 		update_user_meta(
 			(int) $user_id,
 			self::CART_META,
 			array(
-				'type'      => sanitize_key( $type ),
+				'type'      => $type,
 				'item'      => (int) $item_id,
 				'return_to' => esc_url_raw( $return_to ),
 				/* Carried from the click that started this, because the page it
@@ -269,8 +272,66 @@ class Jws_Payment_Checkout {
 				   its own. */
 				'app'       => null === $app ? self::is_app_request() : (bool) $app,
 				'added'     => time(),
+				/* Kept while it is the same thing being bought: the checkout
+				   URL carries `jws_item`, so every reload writes the cart
+				   again, including the one right after a coupon is applied.
+				   A different item starts without one. */
+				'coupon'    => $previous && $previous['type'] === $type && (int) $previous['item'] === (int) $item_id && ! empty( $previous['coupon'] )
+					? (string) $previous['coupon']
+					: '',
 			)
 		);
+	}
+
+	/** Puts a coupon code on the cart, or takes it off with ''. */
+	public static function set_coupon( $user_id, $code ) {
+
+		$cart = self::get_cart( $user_id );
+
+		if ( ! $cart ) {
+			return;
+		}
+
+		$cart['coupon'] = (string) $code;
+
+		update_user_meta( (int) $user_id, self::CART_META, $cart );
+	}
+
+	/**
+	 * What the cart costs right now, coupon included.
+	 *
+	 * A code that has stopped working since it was applied (expired, used
+	 * up elsewhere) is taken off the cart and the full price returned, with
+	 * the reason under `coupon_error` so the page can say why the price
+	 * went back up.
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function priced_item( array $cart, $user_id = 0, $drop = true ) {
+
+		$user_id = $user_id ? (int) $user_id : get_current_user_id();
+		$item    = Jws_Payment_Items::resolve( $cart['type'], $cart['item'] );
+
+		if ( is_wp_error( $item ) || empty( $cart['coupon'] ) ) {
+			return $item;
+		}
+
+		$applied = Jws_Payment_Coupons::apply( $item, $cart['coupon'], $user_id );
+
+		if ( is_wp_error( $applied ) ) {
+
+			/* Left on the cart when asked, so the page the buyer is sent back
+			   to can still say why the price changed. */
+			if ( $drop ) {
+				self::set_coupon( $user_id, '' );
+			}
+
+			$item['coupon_error'] = wp_strip_all_tags( $applied->get_error_message() );
+
+			return $item;
+		}
+
+		return $applied;
 	}
 
 	public static function get_cart( $user_id = 0 ) {
@@ -488,6 +549,8 @@ class Jws_Payment_Checkout {
 					'generic'    => esc_html__( 'Something went wrong. Please try again.', 'jws_streamvid' ),
 					'processing' => esc_html__( 'Processing…', 'jws_streamvid' ),
 					'redirect'   => esc_html__( 'Taking you to the payment page…', 'jws_streamvid' ),
+					'coupon'     => esc_html__( 'Please enter a coupon code.', 'jws_streamvid' ),
+					'applying'   => esc_html__( 'Applying…', 'jws_streamvid' ),
 				),
 			)
 		);
@@ -526,15 +589,17 @@ class Jws_Payment_Checkout {
 			return $this->notice( esc_html__( 'There is nothing to pay for yet.', 'jws_streamvid' ), home_url( '/' ), esc_html__( 'Browse', 'jws_streamvid' ) );
 		}
 
-		$item = Jws_Payment_Items::resolve( $cart['type'], $cart['item'] );
+		$item = self::priced_item( $cart );
 
 		if ( is_wp_error( $item ) ) {
 			return $this->notice( $item->get_error_message(), home_url( '/' ), esc_html__( 'Browse', 'jws_streamvid' ) );
 		}
 
-		$methods = self::methods_for( Jws_Payment_Settings::available_methods(), $item );
+		/* Nothing to charge: no method is needed, only a button that
+		   completes the order. */
+		$methods = Jws_Payment_Coupons::is_free( $item ) ? array() : self::methods_for( Jws_Payment_Settings::available_methods(), $item );
 
-		if ( ! $methods ) {
+		if ( ! $methods && ! Jws_Payment_Coupons::is_free( $item ) ) {
 			return $this->notice( esc_html__( 'No payment method is available right now. Please try again later.', 'jws_streamvid' ) );
 		}
 
@@ -623,6 +688,11 @@ class Jws_Payment_Checkout {
 		 */
 		$wc_first = $default_method && ! self::method_renews( $default_method );
 		$description = Jws_Payment_Items::description( $item );
+		$is_free     = Jws_Payment_Coupons::is_free( $item );
+
+		if ( $is_free ) {
+			$default_method = 'free';
+		}
 		?>
 		<div class="jws-checkout"
 			data-type="<?php echo esc_attr( $item['type'] ); ?>"
@@ -635,6 +705,10 @@ class Jws_Payment_Checkout {
 
 			<div class="jws-checkout-pay">
 				<h5><?php echo esc_html__( 'Payment', 'jws_streamvid' ); ?></h5>
+
+				<?php if ( $is_free ) : ?>
+					<p class="jws-checkout-free-note"><?php echo esc_html__( 'Your coupon covers the full price, so no payment is needed.', 'jws_streamvid' ); ?></p>
+				<?php endif; ?>
 
 				<?php if ( $methods ) : ?>
 					<div class="jws-checkout-methods" role="radiogroup" aria-label="<?php echo esc_attr__( 'Payment method', 'jws_streamvid' ); ?>">
@@ -677,7 +751,8 @@ class Jws_Payment_Checkout {
 						<?php endif; ?>
 					</div>
 
-					<span class="jws-checkout-price"><?php echo esc_html( Jws_Payment_Items::format_price( $item['amount'], $item['currency'] ) ); ?></span>
+					<?php /* The price before any coupon; the discount has its own line below. */ ?>
+					<span class="jws-checkout-price"><?php echo esc_html( Jws_Payment_Items::format_price( ! empty( $item['coupon'] ) ? $item['coupon']['subtotal'] : $item['amount'], $item['currency'] ) ); ?></span>
 				</div>
 
 				<?php if ( $description ) : ?>
@@ -689,6 +764,27 @@ class Jws_Payment_Checkout {
 						<div class="jws-checkout-desc fs-small">
 							<?php echo $description; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- passed through wp_kses_post() in Jws_Payment_Items::description(). ?>
 						</div>
+					</div>
+				<?php endif; ?>
+
+				<?php $this->render_coupon( $item ); ?>
+
+				<?php if ( ! empty( $item['coupon'] ) ) : ?>
+					<div class="jws-checkout-row jws-checkout-subtotal">
+						<span><?php echo esc_html__( 'Subtotal', 'jws_streamvid' ); ?></span>
+						<span><?php echo esc_html( Jws_Payment_Items::format_price( $item['coupon']['subtotal'], $item['currency'] ) ); ?></span>
+					</div>
+					<div class="jws-checkout-row jws-checkout-discount">
+						<span>
+							<?php
+							printf(
+								/* translators: %s: coupon code. */
+								esc_html__( 'Discount (%s)', 'jws_streamvid' ),
+								esc_html( strtoupper( $item['coupon']['code'] ) )
+							);
+							?>
+						</span>
+						<span>-<?php echo esc_html( Jws_Payment_Items::format_price( $item['coupon']['discount'], $item['currency'] ) ); ?></span>
 					</div>
 				<?php endif; ?>
 
@@ -760,7 +856,12 @@ class Jws_Payment_Checkout {
 				 * at which point this same button is what charges it.
 				 */
 				?>
-				<?php if ( $methods ) : ?>
+				<?php if ( $is_free ) : ?>
+					<button type="button" class="jws-checkout-button jws-checkout-pay-button" id="jws-checkout-submit">
+						<span class="jws-checkout-pay-icon" aria-hidden="true"></span>
+						<span class="jws-checkout-pay-label"><?php echo esc_html__( 'Complete order', 'jws_streamvid' ); ?></span>
+					</button>
+				<?php elseif ( $methods ) : ?>
 					<button type="button" class="jws-checkout-button jws-checkout-pay-button" id="jws-checkout-submit">
 						<?php /* Matches whichever row is checked — empty here
 						         only when that is a wallet, which starts
@@ -818,6 +919,46 @@ class Jws_Payment_Checkout {
 				</div>
 			</div>
 		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * The coupon box: a field and Apply, or the applied code and Remove.
+	 *
+	 * Takes Paid Memberships Pro discount codes and WooCommerce coupons
+	 * alike; Jws_Payment_Coupons decides which one a code is.
+	 */
+	private function render_coupon( array $item ) {
+
+		if ( ! Jws_Payment_Coupons::is_enabled() ) {
+			return;
+		}
+
+		$message = ! empty( $item['coupon_error'] ) ? $item['coupon_error'] : '';
+		?>
+		<div class="jws-checkout-coupon">
+			<?php if ( ! empty( $item['coupon'] ) ) : ?>
+				<div class="jws-checkout-coupon-applied">
+					<span class="jws-checkout-coupon-code">
+						<?php
+						printf(
+							/* translators: %s: coupon code. */
+							esc_html__( 'Coupon %s applied', 'jws_streamvid' ),
+							'<strong>' . esc_html( strtoupper( $item['coupon']['code'] ) ) . '</strong>'
+						);
+						?>
+					</span>
+					<button type="button" class="jws-checkout-coupon-remove"><?php echo esc_html__( 'Remove', 'jws_streamvid' ); ?></button>
+				</div>
+			<?php else : ?>
+				<label class="screen-reader-text" for="jws-coupon-code"><?php echo esc_html__( 'Coupon code', 'jws_streamvid' ); ?></label>
+				<div class="jws-checkout-coupon-form">
+					<input type="text" id="jws-coupon-code" class="jws-checkout-coupon-input" placeholder="<?php echo esc_attr__( 'Coupon code', 'jws_streamvid' ); ?>" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+					<button type="button" class="jws-checkout-coupon-apply button-default"><?php echo esc_html__( 'Apply', 'jws_streamvid' ); ?></button>
+				</div>
+			<?php endif; ?>
+			<p class="jws-checkout-coupon-message" role="alert" <?php echo $message ? '' : 'hidden'; ?>><?php echo esc_html( $message ); ?></p>
+		</div>
 		<?php
 	}
 
@@ -1095,6 +1236,18 @@ class Jws_Payment_Checkout {
 	/** How the payment was taken — "Credit or debit card · Stripe". */
 	private static function method_label( $order ) {
 
+		if ( 'free' === $order->gateway ) {
+			$meta = Jws_Payment_Orders::meta( $order );
+
+			return ! empty( $meta['coupon']['code'] )
+				? sprintf(
+					/* translators: %s: coupon code. */
+					esc_html__( 'Coupon %s', 'jws_streamvid' ),
+					strtoupper( $meta['coupon']['code'] )
+				)
+				: esc_html__( 'Coupon', 'jws_streamvid' );
+		}
+
 		$gateway = $order->gateway ? Jws_Payment_Settings::gateway_label( $order->gateway ) : '';
 		$catalog = Jws_Payment_Settings::method_catalog();
 
@@ -1163,20 +1316,30 @@ class Jws_Payment_Checkout {
 		$method_key = isset( $_POST['method'] ) ? sanitize_key( wp_unslash( $_POST['method'] ) ) : '';
 		$methods    = Jws_Payment_Settings::available_methods();
 
-		if ( ! isset( $methods[ $method_key ] ) ) {
-			wp_send_json_error( array( 'message' => esc_html__( 'That payment method is not available.', 'jws_streamvid' ) ), 400 );
-		}
-
 		$cart = self::get_cart();
 
 		if ( ! $cart ) {
 			wp_send_json_error( array( 'message' => esc_html__( 'There is nothing to pay for.', 'jws_streamvid' ) ), 400 );
 		}
 
-		$item = Jws_Payment_Items::resolve( $cart['type'], $cart['item'] );
+		/* The coupon is checked again here, not trusted from the page: it
+		   may have expired or run out since the page was drawn. */
+		$item = self::priced_item( $cart, 0, false );
 
 		if ( is_wp_error( $item ) ) {
 			wp_send_json_error( array( 'message' => $item->get_error_message() ), 400 );
+		}
+
+		if ( ! empty( $item['coupon_error'] ) ) {
+			wp_send_json_error( array( 'message' => $item['coupon_error'], 'reload' => true ), 200 );
+		}
+
+		if ( Jws_Payment_Coupons::is_free( $item ) ) {
+			$this->complete_free( $item, $cart );
+		}
+
+		if ( ! isset( $methods[ $method_key ] ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'That payment method is not available.', 'jws_streamvid' ) ), 400 );
 		}
 
 		$usable = self::methods_for( $methods, $item );
@@ -1259,10 +1422,20 @@ class Jws_Payment_Checkout {
 						   WooCommerce: how much time this one payment buys. */
 						'term_cycle'  => $term ? $term['cycle'] : 0,
 						'term_period' => $term ? $term['period'] : '',
+
+						/* The code, the price before it and the discount.
+						   Read by fulfilment to count the use. */
+						'coupon'      => ! empty( $item['coupon'] ) ? $item['coupon'] : array(),
 					)
 				),
 			)
 		);
+
+		/* A reused row may have been written with another code, or none,
+		   at the same price. */
+		if ( $reuse ) {
+			Jws_Payment_Orders::merge_meta( $order_id, array( 'coupon' => ! empty( $item['coupon'] ) ? $item['coupon'] : array() ) );
+		}
 
 		if ( ! $order_id ) {
 			wp_send_json_error( array( 'message' => esc_html__( 'Could not start the purchase.', 'jws_streamvid' ) ), 500 );
@@ -1353,6 +1526,66 @@ class Jws_Payment_Checkout {
 			array(
 				'redirect' => self::with_app(
 					add_query_arg( array( 'jws_payment' => 'done', 'order' => $token ), self::page_url() ),
+					self::order_is_app( $order )
+				),
+			)
+		);
+	}
+
+	/**
+	 * An order a coupon has made free: written, settled and granted at once.
+	 *
+	 * Goes through the same ledger row and mark_paid() as a paid order, so
+	 * fulfilment, the coupon's usage count, the PMPro invoice and the receipt
+	 * page all work exactly as they do for money. apply() has already refused
+	 * a free first payment on a plan that renews, so this is always a single
+	 * purchase or a fixed term.
+	 */
+	private function complete_free( array $item, array $cart ) {
+
+		$order_id = Jws_Payment_Orders::create(
+			array(
+				'user_id'    => get_current_user_id(),
+				'type'       => $item['type'],
+				'item_id'    => $item['item_id'],
+				'item_label' => $item['label'],
+				'amount'     => 0,
+				'currency'   => $item['currency'],
+				'gateway'    => 'free',
+				'method'     => 'free',
+				'meta'       => array_merge(
+					$item['meta'],
+					array(
+						'recurring'   => false,
+						'renew'       => 0,
+						'period'      => $item['period'],
+						'cycle'       => $item['cycle'],
+						'fingerprint' => $item['fingerprint'],
+						'return_to'   => isset( $cart['return_to'] ) ? $cart['return_to'] : '',
+						'app'         => ! empty( $cart['app'] ),
+						'term_cycle'  => 0,
+						'term_period' => '',
+						'coupon'      => $item['coupon'],
+					)
+				),
+			)
+		);
+
+		if ( ! $order_id ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'Could not start the purchase.', 'jws_streamvid' ) ), 500 );
+		}
+
+		Jws_Payment_Orders::mark_paid( $order_id );
+
+		$order = Jws_Payment_Orders::find( $order_id );
+
+		self::clear_cart();
+
+		wp_send_json_success(
+			array(
+				'flow'     => 'redirect',
+				'redirect' => self::with_app(
+					add_query_arg( array( 'jws_payment' => 'done', 'order' => $order->source_ref ), self::page_url() ),
 					self::order_is_app( $order )
 				),
 			)

@@ -194,6 +194,101 @@
 	color: var(--heading, #fff);
 }
 
+/* Coupon ----------------------------------------------------------------- */
+
+/* Field and Apply on one row; the input and the button keep the theme's own
+   styling, only the layout is set here. */
+.jws-checkout-coupon {
+	padding: 18px 0;
+	border-bottom: 1px solid var(--border-color);
+}
+
+.jws-checkout-coupon-form {
+	display: flex;
+	gap: 10px;
+}
+
+.jws-checkout-coupon-input {
+	flex: 1 1 auto;
+	min-width: 0;
+	text-transform: uppercase;
+}
+
+/* The theme draws inputs borderless; on this panel the field needs an edge
+   so it reads as something to type into. Scoped under .jws-checkout to
+   outrank the theme's own input rule. */
+.jws-checkout .jws-checkout-coupon-input {
+	padding: 0 16px;
+	border: 1px solid var(--border-color);
+	border-radius: 8px;
+}
+
+.jws-checkout .jws-checkout-coupon-input:focus {
+	border-color: var(--main);
+	outline: none;
+}
+
+.jws-checkout-coupon-input::placeholder {
+	text-transform: none;
+}
+
+.jws-checkout-coupon-apply {
+	flex: 0 0 auto;
+}
+
+.jws-checkout-coupon.is-busy {
+	pointer-events: none;
+	opacity: .75;
+}
+
+.jws-checkout-coupon-applied {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+}
+
+.jws-checkout-coupon-code strong {
+	color: var(--heading);
+}
+
+.jws-checkout-coupon-remove {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--main);
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.jws-checkout-coupon-message {
+	margin: 10px 0 0;
+	font-size: var(--font-size-sm);
+	line-height: var(--line-height-sm);
+	color: var(--main);
+}
+
+.jws-checkout-coupon-message[hidden] {
+	display: none !important;
+}
+
+/* Subtotal and discount, shown only while a coupon is applied. */
+.jws-checkout-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	padding-top: 12px;
+}
+
+.jws-checkout-discount span:last-child {
+	color: var(--main);
+}
+
+.jws-checkout-free-note {
+	margin: 0;
+	color: var(--body2);
+}
+
 /* Bullet notices under the total — recurring terms or a one-time-payment
    line, plus the cancel-any-time link for a subscription. */
 .jws-checkout-summary .jws-checkout-notices {

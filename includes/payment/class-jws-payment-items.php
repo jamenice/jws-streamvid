@@ -54,14 +54,22 @@ class Jws_Payment_Items {
 			return new WP_Error( 'jws_payment_price', esc_html__( 'This item has no price set, so it cannot be sold.', 'jws_streamvid' ) );
 		}
 
-		/*
-		 * The fingerprint covers the money and nothing else, so that a Stripe
-		 * Price or a PayPal Plan provisioned for it can be reused by any other
-		 * plan billing the same way — and, more importantly, so that repricing
-		 * a level provisions a new one rather than quietly repricing everybody
-		 * already subscribed.
-		 */
-		$item['fingerprint'] = md5(
+		$item['fingerprint'] = self::fingerprint( $item );
+
+		return $item;
+	}
+
+	/**
+	 * The fingerprint covers the money and nothing else, so that a Stripe
+	 * Price or a PayPal Plan provisioned for it can be reused by any other
+	 * plan billing the same way — and, more importantly, so that repricing
+	 * a level provisions a new one rather than quietly repricing everybody
+	 * already subscribed. Public because a coupon changes the money too
+	 * (see Jws_Payment_Coupons::apply()).
+	 */
+	public static function fingerprint( array $item ) {
+
+		return md5(
 			implode(
 				'|',
 				array(
@@ -75,8 +83,6 @@ class Jws_Payment_Items {
 				)
 			)
 		);
-
-		return $item;
 	}
 
 	/** The shape every resolver fills in, so callers never test for a key. */

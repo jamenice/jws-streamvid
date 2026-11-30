@@ -157,6 +157,17 @@ class Jws_Payment_Fulfillment {
 		$recurring = ! empty( $meta['recurring'] );
 		$now       = current_time( 'timestamp' );
 
+		/*
+		 * A PMPro discount code rewrites the level's terms (see
+		 * Jws_Payment_Coupons::apply_pmpro()), and the order holds the
+		 * rewritten ones. The level row PMPro keeps for the member has to
+		 * say the same, or the account page shows the full price.
+		 */
+		$code_id = ! empty( $meta['coupon']['source'] ) && 'pmpro' === $meta['coupon']['source'] ? (int) $meta['coupon']['id'] : 0;
+
+		$exp_number = $code_id && isset( $meta['expiration_number'] ) ? (int) $meta['expiration_number'] : (int) $level->expiration_number;
+		$exp_period = $code_id && isset( $meta['expiration_period'] ) ? (string) $meta['expiration_period'] : (string) $level->expiration_period;
+
 		$enddate = '0000-00-00 00:00:00';
 
 		if ( ! $recurring ) {
@@ -178,10 +189,10 @@ class Jws_Payment_Fulfillment {
 					'Y-m-d H:i:s',
 					strtotime( '+' . $term_cycle . ' ' . $term_period, $now )
 				);
-			} elseif ( (int) $level->expiration_number > 0 ) {
+			} elseif ( $exp_number > 0 ) {
 				$enddate = gmdate(
 					'Y-m-d H:i:s',
-					strtotime( '+' . (int) $level->expiration_number . ' ' . $level->expiration_period, $now )
+					strtotime( '+' . $exp_number . ' ' . $exp_period, $now )
 				);
 			}
 		}
@@ -192,12 +203,12 @@ class Jws_Payment_Fulfillment {
 			array(
 				'user_id'         => $user_id,
 				'membership_id'   => $level_id,
-				'code_id'         => 0,
-				'initial_payment' => $level->initial_payment,
-				'billing_amount'  => $recurring ? $level->billing_amount : 0,
-				'cycle_number'    => $recurring ? (int) $level->cycle_number : 0,
-				'cycle_period'    => $recurring ? $level->cycle_period : '',
-				'billing_limit'   => $recurring ? (int) $level->billing_limit : 0,
+				'code_id'         => $code_id,
+				'initial_payment' => $code_id ? (float) $order->amount : $level->initial_payment,
+				'billing_amount'  => $recurring ? ( $code_id ? (float) $meta['renew'] : $level->billing_amount ) : 0,
+				'cycle_number'    => $recurring ? ( $code_id ? (int) $meta['cycle'] : (int) $level->cycle_number ) : 0,
+				'cycle_period'    => $recurring ? ( $code_id ? ucfirst( (string) $meta['period'] ) : $level->cycle_period ) : '',
+				'billing_limit'   => $recurring ? ( $code_id && isset( $meta['billing_limit'] ) ? (int) $meta['billing_limit'] : (int) $level->billing_limit ) : 0,
 				'trial_amount'    => 0,
 				'trial_limit'     => 0,
 				'startdate'       => gmdate( 'Y-m-d H:i:s', $now ),
@@ -285,6 +296,14 @@ class Jws_Payment_Fulfillment {
 		}
 
 		$pmpro_order->saveOrder();
+
+		/* PMPro counts a discount code use against its own order row, which
+		   is what its one-use and per-user limits read. */
+		$meta = Jws_Payment_Orders::meta( $order );
+
+		if ( ! empty( $meta['coupon']['source'] ) && 'pmpro' === $meta['coupon']['source'] && ! empty( $pmpro_order->id ) && method_exists( $pmpro_order, 'updateDiscountCode' ) ) {
+			$pmpro_order->updateDiscountCode( (int) $meta['coupon']['id'] );
+		}
 	}
 
 	/* ---------------------------------------------------------------------- */
