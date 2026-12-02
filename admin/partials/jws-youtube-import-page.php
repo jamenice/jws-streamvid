@@ -162,13 +162,47 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
                                 <input type="checkbox" id="yt_playlist_mode" <?php checked( $saved['playlist_mode'], '1' ); ?> />
                                 <span class="jws-yt-toggle-slider"></span>
                             </span>
-                            <span><?php esc_html_e( 'Playlist mode — import as Episodes inside one TV Show (Season 1)', 'streamvid' ); ?></span>
+                            <span><?php esc_html_e( 'Playlist mode — import as Episodes inside one TV Show', 'streamvid' ); ?></span>
                         </label>
-                        <div id="yt_tvshow_name_row" <?php echo $is_playlist_mode ? '' : 'style="display:none"'; ?>>
-                            <input type="text" id="yt_playlist_name" class="jws-yt-input"
-                                   placeholder="<?php esc_attr_e( 'TV Show title…', 'streamvid' ); ?>"
-                                   value="<?php echo esc_attr( $saved['playlist_name'] ); ?>" />
-                            <p class="jws-yt-hint"><?php esc_html_e( 'Leave empty to use the channel / playlist name.', 'streamvid' ); ?></p>
+                        <div id="yt_tvshow_name_row" class="jws-yt-section-body" style="padding:0;<?php echo $is_playlist_mode ? '' : 'display:none'; ?>">
+                            <!-- Target TV Show -->
+                            <div class="jws-yt-field">
+                                <label for="yt_target_show"><?php esc_html_e( 'TV Show', 'streamvid' ); ?></label>
+                                <select id="yt_target_show" class="jws-yt-select">
+                                    <option value="0"><?php esc_html_e( '— Create new TV Show —', 'streamvid' ); ?></option>
+                                    <?php foreach ( (array) $tv_shows as $show ) : ?>
+                                        <option value="<?php echo esc_attr( $show->ID ); ?>">
+                                            <?php
+                                            echo esc_html( '' !== $show->post_title ? $show->post_title : '#' . $show->ID );
+                                            if ( 'publish' !== $show->post_status ) {
+                                                echo esc_html( ' (' . $show->post_status . ')' );
+                                            }
+                                            ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <!-- New show title -->
+                            <div id="yt_new_show_row">
+                                <input type="text" id="yt_playlist_name" class="jws-yt-input"
+                                       placeholder="<?php esc_attr_e( 'TV Show title…', 'streamvid' ); ?>"
+                                       value="<?php echo esc_attr( $saved['playlist_name'] ); ?>" />
+                                <p class="jws-yt-hint"><?php esc_html_e( 'If this source was imported before, its episodes go to the same TV Show and season.', 'streamvid' ); ?></p>
+                            </div>
+
+                            <!-- Target season (existing show only) -->
+                            <div id="yt_target_season_row" class="jws-yt-field" style="display:none">
+                                <label for="yt_target_season"><?php esc_html_e( 'Season', 'streamvid' ); ?></label>
+                                <select id="yt_target_season" class="jws-yt-select"></select>
+                            </div>
+
+                            <!-- New season name -->
+                            <div id="yt_season_name_row" class="jws-yt-field">
+                                <label for="yt_season_name"><?php esc_html_e( 'New season name', 'streamvid' ); ?></label>
+                                <input type="text" id="yt_season_name" class="jws-yt-input" placeholder="<?php esc_attr_e( 'Season 1', 'streamvid' ); ?>" />
+                                <p class="jws-yt-hint"><?php esc_html_e( 'Leave empty to use "Season N".', 'streamvid' ); ?></p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -440,6 +474,53 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
         triggerAutoSave();
     });
 
+    // ── Target TV Show / Season ──
+    var seasonTxt = {
+        auto:     '<?php echo esc_js( __( 'Season %d', 'streamvid' ) ); ?>',
+        episodes: '<?php echo esc_js( __( 'episode(s)', 'streamvid' ) ); ?>',
+        addNew:   '<?php echo esc_js( __( '+ Add new season', 'streamvid' ) ); ?>',
+        loading:  '<?php echo esc_js( __( 'Loading seasons…', 'streamvid' ) ); ?>'
+    };
+    var seasonCount = 0;
+
+    $('#yt_target_show').on('change', function() {
+        var showId = parseInt($(this).val(), 10) || 0;
+        var $season = $('#yt_target_season');
+
+        $('#yt_new_show_row').toggle(!showId);
+        $('#yt_target_season_row').toggle(!!showId);
+        seasonCount = 0;
+
+        if (!showId) {
+            $season.empty();
+            $('#yt_season_name').attr('placeholder', seasonTxt.auto.replace('%d', 1));
+            $('#yt_season_name_row').show();
+            return;
+        }
+
+        $season.prop('disabled', true).html('<option>' + escHtml(seasonTxt.loading) + '</option>');
+
+        $.post(ajaxUrl, { action:'jws_yt_get_show_seasons', nonce:nonce, show_id:showId })
+            .done(function(r) {
+                if (!r.success) { showNotice('error', escHtml(r.data || '')); $season.empty(); return; }
+                var h = '';
+                $.each(r.data, function(i, s) {
+                    h += '<option value="' + s.index + '">' + escHtml(s.name) + ' (' + s.count + ' ' + escHtml(seasonTxt.episodes) + ')</option>';
+                });
+                h += '<option value="new">' + escHtml(seasonTxt.addNew) + '</option>';
+                seasonCount = r.data.length;
+                $season.html(h).val('new').trigger('change');
+            })
+            .fail(function() { showNotice('error','<?php echo esc_js( __( 'Request failed.', 'streamvid' ) ); ?>'); $season.empty(); })
+            .always(function() { $season.prop('disabled', false); });
+    });
+
+    $('#yt_target_season').on('change', function() {
+        var isNew = $(this).val() === 'new';
+        $('#yt_season_name_row').toggle(isNew);
+        $('#yt_season_name').attr('placeholder', seasonTxt.auto.replace('%d', seasonCount + 1));
+    });
+
     // ── Auto-save ──
     function triggerAutoSave() {
         clearTimeout(saveTimer);
@@ -616,12 +697,14 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
         var sel=[]; $.each(selectedIds,function(id,v){if(v)sel.push(id);});
         if(!sel.length) return;
         if(!confirm('<?php echo esc_js(__('Import','streamvid')); ?> '+sel.length+' <?php echo esc_js(__('video(s)?','streamvid')); ?>')) return;
-        var p=collectParams(); p.selected_ids=sel;
+        var p=$.extend(collectParams(),collectTargetParams()); p.selected_ids=sel;
         setLoading(true); $('#jws_yt_log_section').hide(); $(this).prop('disabled',true);
         $.post(ajaxUrl,$.extend({action:'jws_yt_run_import',nonce:nonce},p))
             .done(function(r){
                 if(r.success){
                     renderLog(r.data); $('#jws_yt_log_section').show();
+                    // Refresh the episode counts in the Season select.
+                    if(parseInt($('#yt_target_show').val(),10)) $('#yt_target_show').trigger('change');
                     showNotice('success','<?php echo esc_js(__('Import complete —','streamvid')); ?> '+(r.data.total||0)+' <?php echo esc_js(__('items processed.','streamvid')); ?>');
                     $('html,body').animate({scrollTop:$('#jws_yt_log_section').offset().top-60},400);
                 } else { showNotice('error',r.data||'<?php echo esc_js(__('Import failed.','streamvid')); ?>'); }
@@ -651,6 +734,15 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
             import_category:  $('#yt_import_category').is(':checked')?'1':'0',
         };
     }
+    // Target show / season are chosen per run, so they are sent with the import only (not saved).
+    function collectTargetParams(){
+        var showId=parseInt($('#yt_target_show').val(),10)||0;
+        return {
+            target_show_id: showId,
+            target_season:  showId?($('#yt_target_season').val()||'new'):'auto',
+            season_name:    $('#yt_season_name').val().trim()
+        };
+    }
     function validate(p){
         if(!p.api_key){showNotice('error','<?php echo esc_js(__('Please enter your YouTube API Key.','streamvid')); ?>');return false;}
         if(!p.source_value){
@@ -671,7 +763,8 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
     function escHtml(s){return $('<div>').text(s).html();}
     function renderLog(data){
         var rows=data.log||[];
-        var ex=data.show_id?'<p style="margin:12px 16px 4px"><strong><?php echo esc_js(__('TV Show:','streamvid')); ?></strong> <a href="'+data.show_url+'" target="_blank">#'+data.show_id+' ↗</a></p>':'';
+        var ex=data.show_id?'<p style="margin:12px 16px 4px"><strong><?php echo esc_js(__('TV Show:','streamvid')); ?></strong> <a href="'+data.show_url+'" target="_blank">'+escHtml(data.show_title||('#'+data.show_id))+' ↗</a>'
+            +(data.season_name?' &middot; <strong><?php echo esc_js(__('Season:','streamvid')); ?></strong> '+escHtml(data.season_name):'')+'</p>':'';
         var h=ex+'<table><thead><tr><th>#</th><th><?php echo esc_js(__('Title','streamvid')); ?></th><th><?php echo esc_js(__('Status','streamvid')); ?></th><th><?php echo esc_js(__('Post','streamvid')); ?></th><th><?php echo esc_js(__('Note','streamvid')); ?></th></tr></thead><tbody>';
         $.each(rows,function(i,r){
             h+='<tr><td>'+(i+1)+'</td><td>'+escHtml(r.title||'')+'</td>'

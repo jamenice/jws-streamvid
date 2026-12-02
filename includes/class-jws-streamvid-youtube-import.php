@@ -27,6 +27,7 @@ class Jws_Streamvid_Youtube_Import {
         add_action( 'wp_ajax_jws_yt_get_import_log',  array( $this, 'ajax_get_import_log' ) );
         add_action( 'wp_ajax_jws_yt_save_settings',   array( $this, 'ajax_save_settings' ) );
         add_action( 'wp_ajax_jws_yt_test_api',        array( $this, 'ajax_test_api' ) );
+        add_action( 'wp_ajax_jws_yt_get_show_seasons', array( $this, 'ajax_get_show_seasons' ) );
     }
 
     /**
@@ -47,7 +48,17 @@ class Jws_Streamvid_Youtube_Import {
      * Render the import admin page
      */
     public function render_page() {
-        $saved   = $this->get_saved_settings();
+        $saved    = $this->get_saved_settings();
+        $tv_shows = get_posts( array(
+            'post_type'              => 'tv_shows',
+            'post_status'            => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+            'posts_per_page'         => -1,
+            'orderby'                => 'title',
+            'order'                  => 'ASC',
+            'no_found_rows'          => true,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
+        ) );
         $partial = plugin_dir_path( __FILE__ ) . '../admin/partials/jws-youtube-import-page.php';
         if ( file_exists( $partial ) ) {
             include $partial;
@@ -205,9 +216,31 @@ class Jws_Streamvid_Youtube_Import {
             } ) );
         }
 
-        // === Playlist mode: create one tv_show and add episodes ===
+        // === Playlist mode: episodes inside one tv_show, new or existing, any season ===
         if ( $playlist_mode && $post_type === 'tv_shows' ) {
-            $result = $this->import_as_playlist( $items, $playlist_name, $post_status, $import_thumb, $import_category, $source_val );
+            $target_show   = absint( $_POST['target_show_id'] ?? 0 );
+            $target_season = sanitize_key( $_POST['target_season'] ?? 'auto' );
+
+            if ( $target_show && ( 'tv_shows' !== get_post_type( $target_show ) || ! current_user_can( 'edit_post', $target_show ) ) ) {
+                wp_send_json_error( __( 'The selected TV Show was not found.', 'streamvid' ) );
+            }
+
+            $result = $this->import_as_playlist( $items, array(
+                'show_id'         => $target_show,
+                'season'          => $target_season,
+                'season_name'     => sanitize_text_field( $_POST['season_name'] ?? '' ),
+                'playlist_name'   => $playlist_name,
+                'post_status'     => $post_status,
+                'import_thumb'    => $import_thumb,
+                'import_category' => $import_category,
+                'source'          => $source,
+                'source_val'      => $source_val,
+            ) );
+
+            if ( isset( $result['error'] ) ) {
+                wp_send_json_error( $result['error'] );
+            }
+
             wp_send_json_success( $result );
         }
 
@@ -231,6 +264,37 @@ class Jws_Streamvid_Youtube_Import {
         check_ajax_referer( 'jws_yt_import_nonce', 'nonce' );
         $log = get_transient( 'jws_yt_import_log' );
         wp_send_json_success( $log ?: array() );
+    }
+
+    // =========================================================
+    //  AJAX: Seasons of an existing TV Show (for the Season select)
+    // =========================================================
+
+    public function ajax_get_show_seasons() {
+        check_ajax_referer( 'jws_yt_import_nonce', 'nonce' );
+
+        $show_id = absint( $_POST['show_id'] ?? 0 );
+
+        if ( ! $show_id || 'tv_shows' !== get_post_type( $show_id ) ) {
+            wp_send_json_error( __( 'The selected TV Show was not found.', 'streamvid' ) );
+        }
+
+        if ( ! current_user_can( 'edit_post', $show_id ) ) {
+            wp_send_json_error( __( 'Permission denied.', 'streamvid' ) );
+        }
+
+        $seasons = array();
+
+        foreach ( $this->get_show_seasons( $show_id ) as $index => $row ) {
+            $seasons[] = array(
+                'index' => $index,
+                /* translators: %d: season number */
+                'name'  => '' !== $row['season_name'] ? $row['season_name'] : sprintf( __( 'Season %d', 'streamvid' ), $index + 1 ),
+                'count' => count( $row['episodes'] ),
+            );
+        }
+
+        wp_send_json_success( $seasons );
     }
 
     // =========================================================
@@ -600,54 +664,94 @@ class Jws_Streamvid_Youtube_Import {
     }
 
     // =========================================================
-    //  Import: playlist mode → tv_show + episodes
+    //  Import: playlist mode → tv_show + episodes (any season)
     // =========================================================
 
     /**
-     * Import all videos as a single tv_show (Season 1) with episodes.
+     * Import videos as episodes of one tv_show, into an existing or a new season.
      *
-     * @param array  $items
-     * @param string $playlist_name  Title for the tv_show post
-     * @param string $post_status
-     * @param bool   $import_thumb
-     * @param string $source_val     Used as playlist_source meta
+     * $args:
+     *   show_id         int    Existing tv_show ID. 0 = find the show linked to the source, or create it.
+     *   season          string 'new' = add a season, '0','1',… = existing season index, 'auto' = season
+     *                          last imported from this source, else Season 1 (created when the show has none).
+     *   season_name     string Name for a new season. Empty = "Season N".
+     *   playlist_name   string Title for a new tv_show.
+     *   post_status     string
+     *   import_thumb    bool
+     *   import_category bool
+     *   source          string Source type (channel_id, playlist_id, …).
+     *   source_val      string Source value, links the show and season to the playlist for later imports.
+     *
+     * @param array $items
+     * @param array $args
      * @return array
      */
-    private function import_as_playlist( $items, $playlist_name, $post_status, $import_thumb, $import_category = false, $source_val = '' ) {
+    private function import_as_playlist( $items, $args ) {
 
-        if ( empty( $playlist_name ) ) {
-            $playlist_name = __( 'Imported YouTube Playlist', 'streamvid' );
-        }
+        $args = wp_parse_args( $args, array(
+            'show_id'         => 0,
+            'season'          => 'auto',
+            'season_name'     => '',
+            'playlist_name'   => '',
+            'post_status'     => 'draft',
+            'import_thumb'    => true,
+            'import_category' => false,
+            'source'          => '',
+            'source_val'      => '',
+        ) );
 
-        // Create or find the tv_show
-        $show_id = $this->find_or_create_tvshow( $playlist_name, $post_status, $source_val );
+        // A list of direct URLs changes on every run, so it never links a show or season.
+        $source_key = ( 'video_url' !== $args['source'] && '' !== $args['source_val'] ) ? md5( $args['source_val'] ) : '';
 
-        if ( is_wp_error( $show_id ) ) {
-            return array( 'error' => $show_id->get_error_message() );
-        }
+        // 1. TV show: the one picked in the form, or the one linked to this source, or a new one.
+        $show_id = (int) $args['show_id'];
 
-        // Set thumbnail from first item if not already set
-        if ( $import_thumb && ! has_post_thumbnail( $show_id ) && ! empty( $items[0]['thumbnail'] ) ) {
-            $this->set_post_thumbnail_from_url( $show_id, $items[0]['thumbnail'], $playlist_name );
-        }
+        if ( ! $show_id ) {
+            $title   = '' !== $args['playlist_name'] ? $args['playlist_name'] : __( 'Imported YouTube Playlist', 'streamvid' );
+            $show_id = $this->find_or_create_tvshow( $title, $args['post_status'], $args['source_val'] );
 
-        // Load existing Season 1 episodes to merge (avoid losing previously imported)
-        $existing_season_episodes = array();
-        if ( function_exists( 'get_field' ) ) {
-            $existing_seasons = get_field( 'tv_shows_seasons', $show_id );
-            if ( ! empty( $existing_seasons[0]['episodes'] ) && is_array( $existing_seasons[0]['episodes'] ) ) {
-                $existing_season_episodes = array_map( 'intval', $existing_seasons[0]['episodes'] );
+            if ( is_wp_error( $show_id ) ) {
+                return array( 'error' => $show_id->get_error_message() );
             }
+        }
+
+        if ( $args['import_thumb'] && ! has_post_thumbnail( $show_id ) && ! empty( $items[0]['thumbnail'] ) ) {
+            $this->set_post_thumbnail_from_url( $show_id, $items[0]['thumbnail'], get_the_title( $show_id ) );
+        }
+
+        // 2. Season: keep every existing row, pick or append the target one.
+        $seasons    = $this->get_show_seasons( $show_id );
+        $source_map = get_post_meta( $show_id, '_yt_source_seasons', true );
+        $source_map = is_array( $source_map ) ? $source_map : array();
+        $season     = (string) $args['season'];
+
+        if ( 'auto' === $season ) {
+            if ( $source_key && isset( $source_map[ $source_key ], $seasons[ (int) $source_map[ $source_key ] ] ) ) {
+                $season = (string) (int) $source_map[ $source_key ];
+            } else {
+                $season = $seasons ? '0' : 'new';
+            }
+        }
+
+        if ( 'new' === $season || ! ctype_digit( $season ) || ! isset( $seasons[ (int) $season ] ) ) {
+            $seasons[] = array(
+                'season_thumbnail' => '',
+                /* translators: %d: season number */
+                'season_name'      => '' !== $args['season_name'] ? $args['season_name'] : sprintf( __( 'Season %d', 'streamvid' ), count( $seasons ) + 1 ),
+                'episodes'         => array(),
+            );
+            $season_index = count( $seasons ) - 1;
         } else {
-            $raw = get_post_meta( $show_id, 'tv_shows_seasons_0_episodes', true );
-            if ( is_array( $raw ) ) {
-                $existing_season_episodes = array_map( 'intval', $raw );
-            }
+            $season_index = (int) $season;
         }
 
-        // episode_number starts after existing episodes
-        $ep_number   = count( $existing_season_episodes ) + 1;
-        $episode_ids = $existing_season_episodes; // start with existing
+        // Episodes already listed anywhere in this show are never added a second time.
+        $listed = array();
+        foreach ( $seasons as $row ) {
+            $listed = array_merge( $listed, $row['episodes'] );
+        }
+
+        $episode_ids = $seasons[ $season_index ]['episodes'];
         $log         = array();
 
         foreach ( $items as $item ) {
@@ -655,9 +759,9 @@ class Jws_Streamvid_Youtube_Import {
             $existing = $this->find_post_by_youtube_id( $item['video_id'], 'episodes' );
 
             if ( $existing ) {
-                // Already imported – make sure it's in our list
-                if ( ! in_array( (int) $existing, $episode_ids, true ) ) {
+                if ( ! in_array( (int) $existing, $listed, true ) ) {
                     $episode_ids[] = (int) $existing;
+                    $listed[]      = (int) $existing;
                 }
                 $log[] = array(
                     'status'   => 'skipped',
@@ -675,7 +779,7 @@ class Jws_Streamvid_Youtube_Import {
                 'post_title'   => sanitize_text_field( $item['title'] ),
                 'post_content' => wp_kses_post( $item['description'] ),
                 'post_type'    => 'episodes',
-                'post_status'  => $post_status,
+                'post_status'  => $args['post_status'],
                 'post_date'    => $post_date,
             ) );
 
@@ -688,17 +792,14 @@ class Jws_Streamvid_Youtube_Import {
                 continue;
             }
 
-            $this->save_video_meta( $ep_id, $item, 'episodes', $import_category );
+            $this->save_video_meta( $ep_id, $item, 'episodes', $args['import_category'] );
 
-            update_post_meta( $ep_id, 'tv_show_id',     $show_id );
-            update_post_meta( $ep_id, 'season_number',  1 );
-            update_post_meta( $ep_id, 'episode_number', $ep_number );
-
-            if ( $import_thumb && ! empty( $item['thumbnail'] ) ) {
+            if ( $args['import_thumb'] && ! empty( $item['thumbnail'] ) ) {
                 $this->set_post_thumbnail_from_url( $ep_id, $item['thumbnail'], $item['title'] );
             }
 
             $episode_ids[] = (int) $ep_id;
+            $listed[]      = (int) $ep_id;
 
             $log[] = array(
                 'status'   => 'imported',
@@ -708,18 +809,48 @@ class Jws_Streamvid_Youtube_Import {
                 'edit_url' => get_edit_post_link( $ep_id, 'raw' ),
                 'message'  => __( 'Episode imported.', 'streamvid' ),
             );
-
-            $ep_number++;
         }
 
-        // Save full season structure (merged existing + new)
-        $this->save_tv_show_seasons( $show_id, array_unique( $episode_ids ) );
+        $seasons[ $season_index ]['episodes'] = array_values( array_unique( $episode_ids ) );
+
+        // A new season without its own image takes the first episode's thumbnail (no extra download).
+        if ( empty( $seasons[ $season_index ]['season_thumbnail'] ) ) {
+            foreach ( $seasons[ $season_index ]['episodes'] as $ep ) {
+                $thumb_id = (int) get_post_thumbnail_id( $ep );
+                if ( $thumb_id ) {
+                    $seasons[ $season_index ]['season_thumbnail'] = $thumb_id;
+                    break;
+                }
+            }
+        }
+
+        // 3. Save every season row, then stamp show / season / position on this season's episodes.
+        $this->save_show_seasons( $show_id, $seasons );
+
+        foreach ( $seasons[ $season_index ]['episodes'] as $position => $ep ) {
+            update_post_meta( $ep, 'tv_show_id',     $show_id );
+            update_post_meta( $ep, 'season_number',  $season_index + 1 );
+            update_post_meta( $ep, 'episode_number', $position + 1 );
+        }
+
+        // 4. Remember the source, so the next run of the same playlist finds this show and season.
+        if ( $source_key ) {
+            $source_map[ $source_key ] = $season_index;
+            update_post_meta( $show_id, '_yt_source_seasons', $source_map );
+
+            $sources = get_post_meta( $show_id, '_yt_playlist_source', false );
+            if ( ! in_array( $args['source_val'], $sources, true ) ) {
+                add_post_meta( $show_id, '_yt_playlist_source', $args['source_val'] );
+            }
+        }
 
         return array(
-            'show_id'  => $show_id,
-            'show_url' => get_edit_post_link( $show_id, 'raw' ),
-            'log'      => $log,
-            'total'    => count( $log ),
+            'show_id'     => $show_id,
+            'show_url'    => get_edit_post_link( $show_id, 'raw' ),
+            'show_title'  => get_the_title( $show_id ),
+            'season_name' => $seasons[ $season_index ]['season_name'],
+            'log'         => $log,
+            'total'       => count( $log ),
         );
     }
 
@@ -727,78 +858,95 @@ class Jws_Streamvid_Youtube_Import {
      * Find existing tv_show by playlist source meta or create it.
      */
     private function find_or_create_tvshow( $title, $post_status, $source_val ) {
-        $existing_query = new WP_Query( array(
-            'post_type'      => 'tv_shows',
-            'post_status'    => 'any',
-            'posts_per_page' => 1,
-            'meta_query'     => array( array(
-                'key'   => '_yt_playlist_source',
-                'value' => $source_val,
-            ) ),
-        ) );
+        if ( '' !== $source_val ) {
+            $existing_query = new WP_Query( array(
+                'post_type'      => 'tv_shows',
+                'post_status'    => 'any',
+                'posts_per_page' => 1,
+                'fields'         => 'ids',
+                'no_found_rows'  => true,
+                'meta_query'     => array( array(
+                    'key'   => '_yt_playlist_source',
+                    'value' => $source_val,
+                ) ),
+            ) );
 
-        if ( $existing_query->have_posts() ) {
-            return $existing_query->posts[0]->ID;
+            if ( $existing_query->have_posts() ) {
+                return (int) $existing_query->posts[0];
+            }
         }
 
-        $show_id = wp_insert_post( array(
+        return wp_insert_post( array(
             'post_title'  => sanitize_text_field( $title ),
             'post_type'   => 'tv_shows',
             'post_status' => $post_status,
-        ) );
-
-        if ( ! is_wp_error( $show_id ) ) {
-            update_post_meta( $show_id, '_yt_playlist_source', $source_val );
-        }
-
-        return $show_id;
+        ), true );
     }
 
     /**
-     * Save the tv_shows_seasons ACF repeater structure.
+     * Read the tv_shows_seasons repeater straight from post meta.
      *
-     * Real ACF field keys (from tv_shows.php, $key_slug = 'field_tvs_'):
-     *   Repeater : field_tvs_tv_shows_seasons
+     * Rows: season_thumbnail (attachment ID or ''), season_name, episodes (int[]).
+     * Reading raw meta works the same with ACF, the Jws_Metabox fields or neither.
+     *
+     * @param int $show_id
+     * @return array
+     */
+    private function get_show_seasons( $show_id ) {
+        $count = (int) get_post_meta( $show_id, 'tv_shows_seasons', true );
+        $rows  = array();
+
+        for ( $i = 0; $i < $count; $i++ ) {
+            $episodes = get_post_meta( $show_id, 'tv_shows_seasons_' . $i . '_episodes', true );
+
+            $rows[] = array(
+                'season_thumbnail' => get_post_meta( $show_id, 'tv_shows_seasons_' . $i . '_season_thumbnail', true ),
+                'season_name'      => (string) get_post_meta( $show_id, 'tv_shows_seasons_' . $i . '_season_name', true ),
+                'episodes'         => is_array( $episodes ) ? array_values( array_filter( array_map( 'intval', $episodes ) ) ) : array(),
+            );
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Save all rows of the tv_shows_seasons repeater.
+     *
+     * Field keys (tv-shows.php, $k = 'field_tvs_'):
+     *   Repeater         : field_tvs_tv_shows_seasons
      *   season_thumbnail : field_tvs_season_thumbnail
      *   season_name      : field_tvs_season_name
-     *   episodes (relationship, return_format='id') : field_tvs_episodes
+     *   episodes         : field_tvs_episodes
      *
-     * ACF repeater postmeta pattern:
-     *   tv_shows_seasons              = 1          (number of rows)
-     *   _tv_shows_seasons             = field_tvs_tv_shows_seasons
-     *   tv_shows_seasons_0_season_name = "Season 1"
-     *   _tv_shows_seasons_0_season_name = field_tvs_season_name
-     *   tv_shows_seasons_0_episodes    = [id1, id2, ...]  (serialized array — relationship field)
-     *   _tv_shows_seasons_0_episodes   = field_tvs_episodes
+     * @param int   $show_id
+     * @param array $rows    From get_show_seasons(), with the changed row.
      */
-    private function save_tv_show_seasons( $show_id, $episode_ids ) {
+    private function save_show_seasons( $show_id, $rows ) {
+        $rows = array_values( $rows );
 
-        // Use update_field() if ACF is available — most reliable
+        foreach ( $rows as $i => $row ) {
+            $rows[ $i ]['episodes'] = array_map( 'intval', $row['episodes'] );
+        }
+
+        // update_field() comes from ACF, or from Jws_Acf_Compat when ACF is off.
         if ( function_exists( 'update_field' ) ) {
-            $seasons_value = array(
-                array(
-                    'season_thumbnail' => '',
-                    'season_name'      => __( 'Season 1', 'streamvid' ),
-                    'episodes'         => array_map( 'intval', $episode_ids ),
-                ),
-            );
-            update_field( 'tv_shows_seasons', $seasons_value, $show_id );
+            update_field( 'tv_shows_seasons', $rows, $show_id );
             return;
         }
 
-        // Fallback: write directly to postmeta with correct ACF keys
-        update_post_meta( $show_id, 'tv_shows_seasons',   1 );
-        update_post_meta( $show_id, '_tv_shows_seasons',  'field_tvs_tv_shows_seasons' );
+        update_post_meta( $show_id, 'tv_shows_seasons',  count( $rows ) );
+        update_post_meta( $show_id, '_tv_shows_seasons', 'field_tvs_tv_shows_seasons' );
 
-        update_post_meta( $show_id, 'tv_shows_seasons_0_season_thumbnail', '' );
-        update_post_meta( $show_id, '_tv_shows_seasons_0_season_thumbnail', 'field_tvs_season_thumbnail' );
+        foreach ( $rows as $i => $row ) {
+            $base = 'tv_shows_seasons_' . $i . '_';
 
-        update_post_meta( $show_id, 'tv_shows_seasons_0_season_name', __( 'Season 1', 'streamvid' ) );
-        update_post_meta( $show_id, '_tv_shows_seasons_0_season_name', 'field_tvs_season_name' );
-
-        // Relationship field: stored as serialized array of IDs
-        update_post_meta( $show_id, 'tv_shows_seasons_0_episodes',  array_map( 'intval', $episode_ids ) );
-        update_post_meta( $show_id, '_tv_shows_seasons_0_episodes', 'field_tvs_episodes' );
+            update_post_meta( $show_id, $base . 'season_thumbnail',      $row['season_thumbnail'] );
+            update_post_meta( $show_id, '_' . $base . 'season_thumbnail', 'field_tvs_season_thumbnail' );
+            update_post_meta( $show_id, $base . 'season_name',           $row['season_name'] );
+            update_post_meta( $show_id, '_' . $base . 'season_name',      'field_tvs_season_name' );
+            update_post_meta( $show_id, $base . 'episodes',              $row['episodes'] );
+            update_post_meta( $show_id, '_' . $base . 'episodes',         'field_tvs_episodes' );
+        }
     }
 
     // =========================================================
