@@ -640,7 +640,35 @@ class Jws_Payment_Checkout {
 		return $extra ? (bool) $extra::renews() : true;
 	}
 
+	/**
+	 * Whether any method switched on for the site can take this item.
+	 *
+	 * Asked by Jws_Payment_Coupons::apply() before it accepts a code that
+	 * makes the first period of a renewing plan free, so the buyer is told
+	 * at once when no method can start such a plan, rather than after the
+	 * code is on the cart.
+	 */
+	public static function has_method_for( array $item ) {
+		return (bool) self::methods_for( Jws_Payment_Settings::available_methods(), $item );
+	}
+
 	private static function methods_for( array $methods, array $item ) {
+
+		/*
+		 * A free first period is only started by a gateway built for it.
+		 * WooCommerce, Stripe and PayPal have no Jws_Payment_Gateway class
+		 * here, and the classes that do answer through trials().
+		 */
+		if ( ! empty( $item['trial'] ) ) {
+			foreach ( $methods as $key => $method ) {
+
+				$extra = Jws_Payment_Gateways::get( $method['gateway'] );
+
+				if ( ! $extra || ! $extra::trials() ) {
+					unset( $methods[ $key ] );
+				}
+			}
+		}
 
 		if ( isset( $methods['woocommerce'] ) && ! Jws_Payment_Woocommerce::supports( $item ) ) {
 			unset( $methods['woocommerce'] );
@@ -804,7 +832,14 @@ class Jws_Payment_Checkout {
 							<?php
 							$period = Jws_Payment_Items::period_phrase( $item['period'], $item['cycle'] );
 
-							if ( (float) $item['amount'] < (float) $item['renew'] ) {
+							if ( ! empty( $item['trial'] ) ) {
+								printf(
+									/* translators: 1: billing period, 2: price charged on every renewal. */
+									esc_html__( 'Free for the first %1$s, then %2$s every %1$s.', 'jws_streamvid' ),
+									esc_html( $period ),
+									esc_html( Jws_Payment_Items::format_price( $item['renew'], $item['currency'] ) )
+								);
+							} elseif ( (float) $item['amount'] < (float) $item['renew'] ) {
 								printf(
 									/* translators: 1: price charged today, 2: billing period, 3: price charged on every renewal. */
 									esc_html__( '%1$s for the first %2$s, then %3$s every %2$s.', 'jws_streamvid' ),
@@ -871,11 +906,15 @@ class Jws_Payment_Checkout {
 						<span class="jws-checkout-pay-icon" aria-hidden="true"><?php if ( $default_method ) { self::method_icon( $default_method ); } ?></span>
 						<span class="jws-checkout-pay-label">
 							<?php
-							printf(
-								/* translators: %s: amount to pay. */
-								esc_html__( 'Pay Now %s', 'jws_streamvid' ),
-								esc_html( Jws_Payment_Items::format_price( $item['amount'], $item['currency'] ) )
-							);
+							if ( ! empty( $item['trial'] ) ) {
+								echo esc_html__( 'Start free period', 'jws_streamvid' );
+							} else {
+								printf(
+									/* translators: %s: amount to pay. */
+									esc_html__( 'Pay Now %s', 'jws_streamvid' ),
+									esc_html( Jws_Payment_Items::format_price( $item['amount'], $item['currency'] ) )
+								);
+							}
 							?>
 						</span>
 					</button>
@@ -1412,6 +1451,10 @@ class Jws_Payment_Checkout {
 					array(
 						'recurring'   => ! empty( $item['recurring'] ),
 						'renew'       => $item['renew'],
+
+						/* A free first period: nothing is charged at sign-up,
+						   so the gateway's first charge is a renewal. */
+						'trial'       => ! empty( $item['trial'] ),
 						'period'      => $item['period'],
 						'cycle'       => $item['cycle'],
 						'fingerprint' => $item['fingerprint'],

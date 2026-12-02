@@ -10,7 +10,7 @@
  *
  * @link              https://jwsuperthemes.com
  * @since             10.5.0 
- * @package           Jws_Streamvid
+ * @package           Jws_Streamvid 
  *
  * @wordpress-plugin
  * Plugin Name:       Jws Streamvid

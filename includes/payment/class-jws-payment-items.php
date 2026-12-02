@@ -99,6 +99,9 @@ class Jws_Payment_Items {
 			'renew'     => 0.0,
 			'currency'  => Jws_Payment_Settings::currency(),
 			'recurring' => false,
+			/* A renewing plan whose first period a coupon made free; set
+			   only by Jws_Payment_Coupons::apply(). */
+			'trial'     => false,
 			'period'    => 'month',
 			'cycle'     => 1,
 			'meta'      => array(),

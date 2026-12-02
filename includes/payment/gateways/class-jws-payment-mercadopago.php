@@ -10,7 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * One-off sales go through Checkout Pro: a Preference the buyer pays on
  * Mercado Pago's page. A renewing plan is a Subscription (preapproval) created
  * as `pending`, which the buyer authorises on Mercado Pago's page by adding a
- * payment method; Mercado Pago bills it from then on.
+ * payment method; Mercado Pago bills it from then on. A plan whose first
+ * period a coupon made free starts billing one period later instead.
  *
  * Nothing that grants access is read from a return URL or a notification
  * body. Both only say which object to look at; the object itself is fetched
@@ -26,6 +27,11 @@ class Jws_Payment_Mercadopago extends Jws_Payment_Gateway {
 
 	public static function id() {
 		return 'mercadopago';
+	}
+
+	/** A free first period, by starting the subscription's billing later. */
+	public static function trials() {
+		return true;
 	}
 
 	public static function label() {
@@ -84,7 +90,10 @@ class Jws_Payment_Mercadopago extends Jws_Payment_Gateway {
 			return new WP_Error( 'jws_payment_mercadopago_period', esc_html__( 'Mercado Pago cannot bill this often.', 'jws_streamvid' ) );
 		}
 
-		if ( (float) $item['amount'] !== (float) $item['renew'] ) {
+		/* A free first period is the one different first payment it can
+		   take: the first charge is moved one period later (see
+		   start_subscription()). */
+		if ( empty( $item['trial'] ) && (float) $item['amount'] !== (float) $item['renew'] ) {
 			return new WP_Error( 'jws_payment_mercadopago_intro', esc_html__( 'Mercado Pago cannot charge a different first payment.', 'jws_streamvid' ) );
 		}
 
@@ -255,6 +264,40 @@ class Jws_Payment_Mercadopago extends Jws_Payment_Gateway {
 			return new WP_Error( 'jws_payment_mercadopago_subscription', esc_html__( 'This plan cannot be billed through Mercado Pago.', 'jws_streamvid' ) );
 		}
 
+		$recurring = array(
+			'frequency'          => $frequency[0],
+			'frequency_type'     => $frequency[1],
+			'transaction_amount' => self::price( $item['renew'], $order->currency ),
+			'currency_id'        => strtoupper( (string) $order->currency ),
+		);
+
+		/*
+		 * A free first period. A subscription without a plan has no
+		 * free_trial field, so billing starts one period from now instead.
+		 * The docs say start_date is ignored unless end_date is also sent,
+		 * so the subscription is given an end far enough away that it is
+		 * the member who ends it, not the date.
+		 */
+		if ( ! empty( $item['trial'] ) ) {
+
+			$first = strtotime( '+' . max( 1, (int) $item['cycle'] ) . ' ' . strtolower( (string) $item['period'] ) );
+
+			if ( ! $first ) {
+				return new WP_Error( 'jws_payment_mercadopago_subscription', esc_html__( 'This plan cannot be billed through Mercado Pago.', 'jws_streamvid' ) );
+			}
+
+			/**
+			 * How many years after the first charge a Mercado Pago
+			 * subscription with a free first period stops billing.
+			 *
+			 * @param int $years Default 10.
+			 */
+			$years = max( 1, (int) apply_filters( 'jws_payment_mercadopago_trial_end_years', 10 ) );
+
+			$recurring['start_date'] = gmdate( 'Y-m-d\TH:i:s.000\Z', $first );
+			$recurring['end_date']   = gmdate( 'Y-m-d\TH:i:s.000\Z', strtotime( '+' . $years . ' years', $first ) );
+		}
+
 		$created = self::request(
 			'POST',
 			'preapproval',
@@ -266,12 +309,7 @@ class Jws_Payment_Mercadopago extends Jws_Payment_Gateway {
 				'payer_email'        => $user->user_email,
 				'back_url'           => static::return_url( $order ),
 				'status'             => 'pending',
-				'auto_recurring'     => array(
-					'frequency'          => $frequency[0],
-					'frequency_type'     => $frequency[1],
-					'transaction_amount' => self::price( $item['renew'], $order->currency ),
-					'currency_id'        => strtoupper( (string) $order->currency ),
-				),
+				'auto_recurring'     => $recurring,
 			)
 		);
 
@@ -572,9 +610,11 @@ class Jws_Payment_Mercadopago extends Jws_Payment_Gateway {
 				$signup = Jws_Payment_Orders::find_by_ref( 'mercadopago', (string) $record->gateway_ref );
 				$meta   = $signup ? Jws_Payment_Orders::meta( $signup ) : array();
 
-				if ( $signup && empty( $meta['first_charge'] ) ) {
+				/* After a free first period the sign-up order paid nothing, so
+				   every charge, the first included, is a renewal. */
+				if ( $signup && empty( $meta['trial'] ) && empty( $meta['first_charge'] ) ) {
 					Jws_Payment_Orders::merge_meta( $signup->id, array( 'first_charge' => $payment_id ) );
-				} elseif ( ! $signup || $payment_id !== (string) $meta['first_charge'] ) {
+				} elseif ( ! $signup || $payment_id !== (string) ( $meta['first_charge'] ?? '' ) ) {
 					Jws_Payment_Orders::record_renewal( $record, 'mp-' . $payment_id, (float) ( $charge['transaction_amount'] ?? $record->amount ) );
 				}
 			}

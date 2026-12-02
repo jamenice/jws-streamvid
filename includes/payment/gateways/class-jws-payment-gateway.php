@@ -86,6 +86,17 @@ abstract class Jws_Payment_Gateway {
 	}
 
 	/**
+	 * Whether this gateway can start a renewing plan with a free first
+	 * period: nothing charged today, the first charge one billing period
+	 * later. Only a gateway that implements that in start() answers true;
+	 * see Jws_Payment_Coupons::apply() for where a free first period comes
+	 * from.
+	 */
+	public static function trials() {
+		return false;
+	}
+
+	/**
 	 * The currencies this gateway can charge, upper case.
 	 *
 	 * Empty means the gateway itself decides at the moment of the charge,
@@ -109,6 +120,17 @@ abstract class Jws_Payment_Gateway {
 		/* Sold as one paid term, a renewing plan needs a period to end on. */
 		if ( ! static::renews() && ! empty( $item['recurring'] ) && ! Jws_Payment_Woocommerce::term_for( $item ) ) {
 			return new WP_Error( 'jws_payment_term', esc_html__( 'This plan has no billing period to sell one term of.', 'jws_streamvid' ) );
+		}
+
+		if ( ! empty( $item['trial'] ) && ! static::trials() ) {
+			return new WP_Error(
+				'jws_payment_trial',
+				sprintf(
+					/* translators: %s: gateway name. */
+					esc_html__( '%s cannot start a plan with a free first period.', 'jws_streamvid' ),
+					static::label()
+				)
+			);
 		}
 
 		$list = static::currencies();

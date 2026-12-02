@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Jws Streamvid\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 01:40+0000\n"
+"POT-Creation-Date: 2026-12-02 03:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: \n"
@@ -88,13 +88,13 @@ msgid "%1$s (%2$d)"
 msgstr ""
 
 #. 1: gateway name, 2: currency code.
-#: includes/payment/gateways/class-jws-payment-gateway.php:121
+#: includes/payment/gateways/class-jws-payment-gateway.php:143
 #, php-format
 msgid "%1$s cannot charge in %2$s."
 msgstr ""
 
 #. 1: price charged today, 2: billing period, 3: price charged on every renewal.
-#: includes/payment/class-jws-payment-checkout.php:810
+#: includes/payment/class-jws-payment-checkout.php:845
 #, php-format
 msgid "%1$s for the first %2$s, then %3$s every %2$s."
 msgstr ""
@@ -142,7 +142,7 @@ msgstr[1] ""
 msgid "%d coins"
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:361
+#: includes/payment/class-jws-payment-items.php:364
 msgid "%d days"
 msgstr ""
 
@@ -171,7 +171,7 @@ msgstr ""
 msgid "%d images added to the Media Library."
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:363
+#: includes/payment/class-jws-payment-items.php:366
 msgid "%d months"
 msgstr ""
 
@@ -194,11 +194,11 @@ msgid ""
 "error log."
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:362
+#: includes/payment/class-jws-payment-items.php:365
 msgid "%d weeks"
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:364
+#: includes/payment/class-jws-payment-items.php:367
 msgid "%d years"
 msgstr ""
 
@@ -226,6 +226,12 @@ msgid_plural "%s <span>likes</span>"
 msgstr[0] ""
 msgstr[1] ""
 
+#. %s: gateway name.
+#: includes/payment/gateways/class-jws-payment-gateway.php:130
+#, php-format
+msgid "%s cannot start a plan with a free first period."
+msgstr ""
+
 #. %s: number of coins
 #: public/user/profiles/account-menu.php:46 public/user/profile/v3/coins.php:57
 #, php-format
@@ -235,7 +241,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. %s: coin amount
-#: includes/payment/class-jws-payment-items.php:282
+#: includes/payment/class-jws-payment-items.php:285
 #: includes/drama/class-drama-ajax.php:155
 #: includes/drama/templates/parts/purchase-modal.php:133
 #, php-format
@@ -243,7 +249,7 @@ msgid "%s coins"
 msgstr ""
 
 #. %s: number of coins.
-#: includes/payment/class-jws-payment-checkout.php:1173
+#: includes/payment/class-jws-payment-checkout.php:1212
 #, php-format
 msgid "%s coins added to your wallet"
 msgstr ""
@@ -255,7 +261,7 @@ msgid "%s drama coins"
 msgstr ""
 
 #. %s: membership level name.
-#: includes/payment/class-jws-payment-checkout.php:1187
+#: includes/payment/class-jws-payment-checkout.php:1226
 #, php-format
 msgid "%s is active"
 msgstr ""
@@ -289,7 +295,7 @@ msgid "%s not configured"
 msgstr ""
 
 #. %s: gateway name.
-#: includes/payment/gateways/class-jws-payment-gateway.php:361
+#: includes/payment/gateways/class-jws-payment-gateway.php:383
 #, php-format
 msgid "%s refused the request."
 msgstr ""
@@ -415,11 +421,11 @@ msgid "Access"
 msgstr ""
 
 #: includes/payment/gateways/class-jws-payment-square.php:44
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:41
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:47
 msgid "Access token"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1117
+#: includes/payment/class-jws-payment-checkout.php:1156
 #: public/user/profiles/account-menu.php:62
 #: public/user/profile/v3/layout.php:50 public/user/profile/v3/layout.php:164
 msgid "Account"
@@ -663,7 +669,7 @@ msgstr ""
 msgid "Add this endpoint in Stripe, then paste its signing secret above."
 msgstr ""
 
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:55
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:61
 msgid ""
 "Add this URL in Mercado Pago under Your integrations > Webhooks, tick the "
 "events below, then paste the secret it shows above. Mercado Pago only "
@@ -739,7 +745,7 @@ msgstr ""
 msgid "Added after the last episode when you update."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1209
+#: includes/payment/class-jws-payment-checkout.php:1248
 msgid "Added to your library"
 msgstr ""
 
@@ -951,7 +957,7 @@ msgstr ""
 msgid "Apple Pay"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:957
+#: includes/payment/class-jws-payment-checkout.php:996
 msgid "Apply"
 msgstr ""
 
@@ -1009,7 +1015,7 @@ msgstr ""
 msgid "Auto renew. Cancel anytime."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:802
+#: includes/payment/class-jws-payment-checkout.php:830
 #: includes/drama/templates/parts/purchase-modal.php:108
 msgid "Auto-renew. Cancel anytime."
 msgstr ""
@@ -1026,7 +1032,7 @@ msgstr ""
 msgid "Avatar"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1142
+#: includes/payment/class-jws-payment-checkout.php:1181
 msgid "Back to home"
 msgstr ""
 
@@ -1148,7 +1154,7 @@ msgstr ""
 
 #: includes/payment/class-jws-payment-checkout.php:589
 #: includes/payment/class-jws-payment-checkout.php:595
-#: includes/payment/class-jws-payment-checkout.php:1047
+#: includes/payment/class-jws-payment-checkout.php:1086
 msgid "Browse"
 msgstr ""
 
@@ -1182,7 +1188,7 @@ msgstr ""
 msgid "Buy for "
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:235
+#: includes/payment/class-jws-payment-items.php:238
 #, php-format
 msgid "Buy Live: %s"
 msgstr ""
@@ -1191,7 +1197,7 @@ msgstr ""
 msgid "Buy Price"
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:233
+#: includes/payment/class-jws-payment-items.php:236
 #, php-format
 msgid "Buy: %s"
 msgstr ""
@@ -1227,7 +1233,7 @@ msgid "Cancel membership"
 msgstr ""
 
 #. %s: link to the subscriptions page.
-#: includes/payment/class-jws-payment-checkout.php:829
+#: includes/payment/class-jws-payment-checkout.php:864
 #, php-format
 msgid ""
 "Cancel or manage your subscription any time from <a href=\"%s\">Subscription "
@@ -1243,7 +1249,7 @@ msgid "Cannot read/write file playervideo_idc.m3u8"
 msgstr ""
 
 #: includes/payment/class-jws-payment-invoice.php:304
-#: includes/payment/class-jws-payment-checkout.php:1262
+#: includes/payment/class-jws-payment-checkout.php:1301
 msgid "Card"
 msgstr ""
 
@@ -1485,7 +1491,7 @@ msgid "Client ID"
 msgstr ""
 
 #: includes/class-jws-profiles-front.php:972
-#: includes/payment/class-jws-payment-checkout.php:904
+#: includes/payment/class-jws-payment-checkout.php:943
 #: includes/metabox/class-jws-metabox.php:1290
 #: includes/drama/templates/parts/purchase-modal.php:62
 #: public/user/profile/v3/layout.php:169
@@ -1517,7 +1523,7 @@ msgid ""
 "Settings → Drama Coins."
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:267
+#: includes/payment/class-jws-payment-items.php:270
 msgid "Coins are unavailable right now."
 msgstr ""
 
@@ -1543,12 +1549,12 @@ msgstr ""
 msgid "Collapse all"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:862
+#: includes/payment/class-jws-payment-checkout.php:897
 msgid "Complete order"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:893
-#: includes/payment/class-jws-payment-checkout.php:900
+#: includes/payment/class-jws-payment-checkout.php:932
+#: includes/payment/class-jws-payment-checkout.php:939
 msgid "Complete payment"
 msgstr ""
 
@@ -1648,8 +1654,8 @@ msgstr ""
 msgid "Could not start the live stream."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1441
-#: includes/payment/class-jws-payment-checkout.php:1575
+#: includes/payment/class-jws-payment-checkout.php:1484
+#: includes/payment/class-jws-payment-checkout.php:1618
 #: includes/drama/class-drama-ajax.php:169
 msgid "Could not start the purchase."
 msgstr ""
@@ -1677,24 +1683,24 @@ msgid "Country"
 msgstr ""
 
 #: includes/payment/class-jws-payment-settings.php:705
-#: includes/payment/class-jws-payment-checkout.php:1248
+#: includes/payment/class-jws-payment-checkout.php:1287
 msgid "Coupon"
 msgstr ""
 
 #. %s: coupon code.
-#: includes/payment/class-jws-payment-checkout.php:1245
+#: includes/payment/class-jws-payment-checkout.php:1284
 #, php-format
 msgid "Coupon %s"
 msgstr ""
 
 #. %s: coupon code.
-#: includes/payment/class-jws-payment-checkout.php:946
+#: includes/payment/class-jws-payment-checkout.php:985
 #, php-format
 msgid "Coupon %s applied"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:954
-#: includes/payment/class-jws-payment-checkout.php:956
+#: includes/payment/class-jws-payment-checkout.php:993
+#: includes/payment/class-jws-payment-checkout.php:995
 msgid "Coupon code"
 msgstr ""
 
@@ -1850,7 +1856,7 @@ msgstr ""
 
 #: includes/class-jws-streamvid-videos.php:44
 #: includes/payment/class-jws-payment-orders-table.php:78
-#: includes/payment/class-jws-payment-checkout.php:1101
+#: includes/payment/class-jws-payment-checkout.php:1140
 #: includes/metabox/fields/shared.php:155
 msgid "Date"
 msgstr ""
@@ -1877,7 +1883,7 @@ msgstr ""
 
 #: includes/function_template.php:190 includes/function_template.php:215
 #: includes/function_template.php:216
-#: includes/payment/class-jws-payment-items.php:354
+#: includes/payment/class-jws-payment-items.php:357
 msgid "day"
 msgstr ""
 
@@ -2018,7 +2024,7 @@ msgid "Disable title bar"
 msgstr ""
 
 #. %s: coupon code.
-#: includes/payment/class-jws-payment-checkout.php:782
+#: includes/payment/class-jws-payment-checkout.php:810
 #, php-format
 msgid "Discount (%s)"
 msgstr ""
@@ -2730,6 +2736,12 @@ msgstr ""
 msgid "Free Episodes"
 msgstr ""
 
+#. 1: billing period, 2: price charged on every renewal.
+#: includes/payment/class-jws-payment-checkout.php:838
+#, php-format
+msgid "Free for the first %1$s, then %2$s every %1$s."
+msgstr ""
+
 #: public/user/profile/dashboard.php:293
 #: public/user/profiles/account-menu.php:41
 #: public/user/profile/v3/subscription.php:118
@@ -2837,7 +2849,7 @@ msgstr ""
 msgid "Go live with webcam"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1276
+#: includes/payment/class-jws-payment-checkout.php:1315
 msgid "Go to my wallet"
 msgstr ""
 
@@ -3046,7 +3058,7 @@ msgid "Invoices"
 msgstr ""
 
 #: includes/payment/class-jws-payment-orders-table.php:81
-#: includes/payment/class-jws-payment-checkout.php:1106
+#: includes/payment/class-jws-payment-checkout.php:1145
 msgid "Item"
 msgstr ""
 
@@ -3282,7 +3294,7 @@ msgstr ""
 msgid "Load the player"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:916
+#: includes/payment/class-jws-payment-checkout.php:955
 msgid "Loading secure checkout…"
 msgstr ""
 
@@ -3403,7 +3415,7 @@ msgstr ""
 msgid "Membership, buy/rent and coins all go through it."
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:121
+#: includes/payment/class-jws-payment-items.php:124
 msgid "Memberships are unavailable right now."
 msgstr ""
 
@@ -3411,20 +3423,20 @@ msgstr ""
 msgid "Menu link"
 msgstr ""
 
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:84
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:90
 msgid "Mercado Pago cannot bill this often."
 msgstr ""
 
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:88
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:97
 msgid "Mercado Pago cannot charge a different first payment."
 msgstr ""
 
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:92
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:101
 msgid "Mercado Pago cannot stop a plan after a set number of payments."
 msgstr ""
 
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:240
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:283
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:249
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:321
 msgid "Mercado Pago did not say where to send you."
 msgstr ""
 
@@ -3496,7 +3508,7 @@ msgstr ""
 msgid "Monetization"
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:356
+#: includes/payment/class-jws-payment-items.php:359
 msgid "month"
 msgstr ""
 
@@ -4068,7 +4080,7 @@ msgstr ""
 msgid "One-off payment. No renewal."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:835
+#: includes/payment/class-jws-payment-checkout.php:870
 msgid "One-time payment. No renewal."
 msgstr ""
 
@@ -4110,7 +4122,7 @@ msgid "or VTT URL"
 msgstr ""
 
 #: includes/payment/class-jws-payment-orders-table.php:77
-#: includes/payment/class-jws-payment-checkout.php:1096
+#: includes/payment/class-jws-payment-checkout.php:1135
 msgid "Order"
 msgstr ""
 
@@ -4214,7 +4226,7 @@ msgid "Paid Memberships Pro has no levels here, so every channel stays free."
 msgstr ""
 
 #: includes/payment/class-jws-payment-orders-table.php:83
-#: includes/payment/class-jws-payment-checkout.php:1111
+#: includes/payment/class-jws-payment-checkout.php:1150
 msgid "Paid with"
 msgstr ""
 
@@ -4255,7 +4267,7 @@ msgid "Paste a video link or embed code."
 msgstr ""
 
 #. %s: amount to pay.
-#: includes/payment/class-jws-payment-checkout.php:876
+#: includes/payment/class-jws-payment-checkout.php:914
 #, php-format
 msgid "Pay Now %s"
 msgstr ""
@@ -4268,12 +4280,12 @@ msgstr ""
 msgid "Pay to"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:707
+#: includes/payment/class-jws-payment-checkout.php:735
 #: includes/payment/class-jws-payment-woocommerce.php:323
 msgid "Payment"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1073
+#: includes/payment/class-jws-payment-checkout.php:1112
 #: includes/payment/class-jws-payment-woocommerce.php:1162
 msgid "Payment complete"
 msgstr ""
@@ -4282,7 +4294,7 @@ msgstr ""
 msgid "Payment complete. One moment…"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:714
+#: includes/payment/class-jws-payment-checkout.php:742
 msgid "Payment method"
 msgstr ""
 
@@ -4556,8 +4568,8 @@ msgstr ""
 
 #: includes/payment/class-jws-payment-router.php:164
 #: includes/payment/class-jws-payment-invoice.php:88
-#: includes/payment/class-jws-payment-coupons.php:424
-#: includes/payment/class-jws-payment-checkout.php:1603
+#: includes/payment/class-jws-payment-coupons.php:439
+#: includes/payment/class-jws-payment-checkout.php:1646
 #: includes/drama/class-drama-coins.php:102
 #: includes/drama/class-drama-templates.php:152
 #: includes/drama/class-drama-ajax.php:52
@@ -4781,7 +4793,7 @@ msgstr ""
 msgid "Purchase Date"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:731
+#: includes/payment/class-jws-payment-checkout.php:759
 msgid "Purchase summary"
 msgstr ""
 
@@ -4877,7 +4889,7 @@ msgstr ""
 msgid "Redirecting to checkout page"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1126
+#: includes/payment/class-jws-payment-checkout.php:1165
 msgid "Reference"
 msgstr ""
 
@@ -4901,7 +4913,7 @@ msgstr ""
 
 #: includes/class-jws-streamvid-playlist.php:770
 #: includes/class-jws-streamvid-livevideo.php:514
-#: includes/payment/class-jws-payment-checkout.php:951
+#: includes/payment/class-jws-payment-checkout.php:990
 #: includes/metabox/class-jws-metabox.php:396
 #: includes/metabox/class-jws-metabox.php:714
 #: includes/metabox/class-jws-metabox.php:855
@@ -4982,13 +4994,13 @@ msgid "Renewals"
 msgstr ""
 
 #. 1: renewal price, 2: billing period.
-#: includes/payment/class-jws-payment-checkout.php:818
+#: includes/payment/class-jws-payment-checkout.php:853
 #, php-format
 msgid "Renews at %1$s every %2$s."
 msgstr ""
 
 #. 1: renewal amount, 2: date of the next payment.
-#: includes/payment/class-jws-payment-checkout.php:1230
+#: includes/payment/class-jws-payment-checkout.php:1269
 #, php-format
 msgid "Renews at %1$s on %2$s. You can cancel any time from your account."
 msgstr ""
@@ -5023,7 +5035,7 @@ msgstr ""
 msgid "Rent Price"
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:234
+#: includes/payment/class-jws-payment-items.php:237
 #, php-format
 msgid "Rent: %s"
 msgstr ""
@@ -5299,7 +5311,7 @@ msgstr ""
 msgid "Sections"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:901
+#: includes/payment/class-jws-payment-checkout.php:940
 msgid "Secure checkout powered by WooCommerce"
 msgstr ""
 
@@ -5406,7 +5418,7 @@ msgid ""
 "the first payment."
 msgstr ""
 
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:51
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:57
 msgid ""
 "Sends the buyer to Mercado Pago: cards, account money and local methods in "
 "Argentina, Brazil, Chile, Colombia, Mexico, Peru and Uruguay. For a "
@@ -5726,6 +5738,10 @@ msgstr[1] ""
 msgid "Start date and time"
 msgstr ""
 
+#: includes/payment/class-jws-payment-checkout.php:910
+msgid "Start free period"
+msgstr ""
+
 #: includes/class-jws-streamvid-livevideo.php:420
 msgid "Start now"
 msgstr ""
@@ -5820,7 +5836,7 @@ msgid "Subtitles"
 msgstr ""
 
 #: includes/payment/class-jws-payment-invoice.php:275
-#: includes/payment/class-jws-payment-checkout.php:774
+#: includes/payment/class-jws-payment-checkout.php:802
 msgid "Subtotal"
 msgstr ""
 
@@ -5939,7 +5955,7 @@ msgid "Thank you for your purchase!"
 msgstr ""
 
 #. %s: amount paid, already formatted.
-#: includes/payment/class-jws-payment-checkout.php:1078
+#: includes/payment/class-jws-payment-checkout.php:1117
 #, php-format
 msgid "Thanks — your payment of %s went through."
 msgstr ""
@@ -5965,7 +5981,7 @@ msgstr ""
 msgid "That is not something you can buy here."
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:127
+#: includes/payment/class-jws-payment-items.php:130
 msgid "That membership level does not exist."
 msgstr ""
 
@@ -5973,7 +5989,7 @@ msgstr ""
 msgid "That option is no longer on sale."
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:300
+#: includes/payment/class-jws-payment-items.php:303
 #: includes/drama/class-drama-coins.php:120
 msgid "That package is no longer on sale."
 msgstr ""
@@ -5982,11 +5998,11 @@ msgstr ""
 msgid "That page is not available on a Kids profile."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1348
+#: includes/payment/class-jws-payment-checkout.php:1387
 msgid "That payment method cannot be used for this purchase."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1342
+#: includes/payment/class-jws-payment-checkout.php:1381
 #: includes/drama/class-drama-ajax.php:110
 msgid "That payment method is not available."
 msgstr ""
@@ -6009,7 +6025,7 @@ msgstr ""
 msgid "That title is not available on this profile."
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:221
+#: includes/payment/class-jws-payment-items.php:224
 msgid "That title is not available."
 msgstr ""
 
@@ -6065,9 +6081,9 @@ msgid ""
 "timezone (Settings › General)."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:420
+#: includes/payment/class-jws-payment-coupons.php:435
 #: includes/payment/class-jws-payment-checkout.php:566
-#: includes/payment/class-jws-payment-checkout.php:1599
+#: includes/payment/class-jws-payment-checkout.php:1642
 msgid "The checkout is not switched on."
 msgstr ""
 
@@ -6157,7 +6173,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. %s: maximum spend.
-#: includes/payment/class-jws-payment-coupons.php:318
+#: includes/payment/class-jws-payment-coupons.php:333
 #, php-format
 msgid "The maximum spend for this coupon is %s."
 msgstr ""
@@ -6167,7 +6183,7 @@ msgid "The menu already links to Live TV."
 msgstr ""
 
 #. %s: minimum spend.
-#: includes/payment/class-jws-payment-coupons.php:307
+#: includes/payment/class-jws-payment-coupons.php:322
 #, php-format
 msgid "The minimum spend for this coupon is %s."
 msgstr ""
@@ -6182,15 +6198,15 @@ msgstr ""
 msgid "The new password must be at least 6 characters."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1520
+#: includes/payment/class-jws-payment-checkout.php:1563
 msgid "The payment has not gone through yet."
 msgstr ""
 
-#: includes/payment/gateways/class-jws-payment-gateway.php:291
+#: includes/payment/gateways/class-jws-payment-gateway.php:313
 msgid "The payment page address is not secure."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1052
+#: includes/payment/class-jws-payment-checkout.php:1091
 msgid "The payment was not completed, so nothing has been charged."
 msgstr ""
 
@@ -6270,8 +6286,8 @@ msgstr ""
 msgid "There is nothing to pay for yet."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:433
-#: includes/payment/class-jws-payment-checkout.php:1322
+#: includes/payment/class-jws-payment-coupons.php:448
+#: includes/payment/class-jws-payment-checkout.php:1361
 msgid "There is nothing to pay for."
 msgstr ""
 
@@ -6291,45 +6307,45 @@ msgstr ""
 msgid "This code can only be used on a membership plan."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:123
+#: includes/payment/class-jws-payment-coupons.php:131
 msgid ""
 "This code makes the first payment of a renewing plan free, which this "
 "checkout cannot take. Please use another code."
 msgstr ""
 
 #: includes/payment/class-jws-payment-coupons.php:109
-#: includes/payment/class-jws-payment-coupons.php:245
+#: includes/payment/class-jws-payment-coupons.php:260
 msgid "This coupon code does not exist."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:169
+#: includes/payment/class-jws-payment-coupons.php:184
 msgid "This coupon code is not valid."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:251
+#: includes/payment/class-jws-payment-coupons.php:266
 msgid "This coupon has expired."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:255
+#: includes/payment/class-jws-payment-coupons.php:270
 msgid "This coupon has reached its usage limit."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:282
+#: includes/payment/class-jws-payment-coupons.php:297
 msgid "This coupon is not valid for your account."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:299
+#: includes/payment/class-jws-payment-coupons.php:314
 msgid ""
 "This coupon is set in a different currency, so it cannot be used for this "
 "purchase."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:286
+#: includes/payment/class-jws-payment-coupons.php:301
 msgid ""
 "This coupon only works on selected shop products, so it cannot be used here."
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:331
+#: includes/payment/class-jws-payment-coupons.php:346
 msgid "This coupon type cannot be used here."
 msgstr ""
 
@@ -6337,7 +6353,7 @@ msgstr ""
 msgid "This device"
 msgstr ""
 
-#: includes/payment/class-jws-payment-coupons.php:185
+#: includes/payment/class-jws-payment-coupons.php:200
 msgid "This discount code does not apply to this membership level."
 msgstr ""
 
@@ -6457,7 +6473,8 @@ msgstr ""
 msgid "This phone number is already used by another account."
 msgstr ""
 
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:255
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:264
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:286
 msgid "This plan cannot be billed through Mercado Pago."
 msgstr ""
 
@@ -6467,7 +6484,7 @@ msgid ""
 "through WooCommerce. Please choose another payment method."
 msgstr ""
 
-#: includes/payment/gateways/class-jws-payment-gateway.php:111
+#: includes/payment/gateways/class-jws-payment-gateway.php:122
 msgid "This plan has no billing period to sell one term of."
 msgstr ""
 
@@ -6654,7 +6671,7 @@ msgstr ""
 
 #: includes/payment/class-jws-payment-invoice.php:262
 #: includes/payment/class-jws-payment-invoice.php:279
-#: includes/payment/class-jws-payment-checkout.php:792
+#: includes/payment/class-jws-payment-checkout.php:820
 msgid "Total"
 msgstr ""
 
@@ -6662,7 +6679,7 @@ msgstr ""
 msgid "Total Episodes (planned)"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1133
+#: includes/payment/class-jws-payment-checkout.php:1172
 msgid "Total paid"
 msgstr ""
 
@@ -6699,7 +6716,7 @@ msgstr ""
 msgid "Transactions"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1054
+#: includes/payment/class-jws-payment-checkout.php:1093
 msgid "Try again"
 msgstr ""
 
@@ -7118,7 +7135,7 @@ msgstr ""
 msgid "View Live TV"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1279
+#: includes/payment/class-jws-payment-checkout.php:1318
 msgid "View my membership"
 msgstr ""
 
@@ -7196,7 +7213,7 @@ msgid "Watch at least half of the ad to open this episode."
 msgstr ""
 
 #. %d: number of days the rental lasts.
-#: includes/payment/class-jws-payment-checkout.php:746
+#: includes/payment/class-jws-payment-checkout.php:774
 msgid "Watch for %d day once you start."
 msgid_plural "Watch for %d days once you start."
 msgstr[0] ""
@@ -7210,7 +7227,7 @@ msgstr ""
 msgid "Watch Now"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1282
+#: includes/payment/class-jws-payment-checkout.php:1321
 msgid "Watch now"
 msgstr ""
 
@@ -7248,8 +7265,8 @@ msgstr ""
 msgid "Ways to pay"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1047
-#: includes/payment/class-jws-payment-checkout.php:1506
+#: includes/payment/class-jws-payment-checkout.php:1086
+#: includes/payment/class-jws-payment-checkout.php:1549
 msgid "We could not find that order."
 msgstr ""
 
@@ -7266,7 +7283,7 @@ msgid "Webhook ID"
 msgstr ""
 
 #: includes/payment/gateways/class-jws-payment-razorpay.php:44
-#: includes/payment/gateways/class-jws-payment-mercadopago.php:42
+#: includes/payment/gateways/class-jws-payment-mercadopago.php:48
 msgid "Webhook secret"
 msgstr ""
 
@@ -7295,7 +7312,7 @@ msgstr ""
 msgid "Wednesday"
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:355
+#: includes/payment/class-jws-payment-items.php:358
 msgid "week"
 msgstr ""
 
@@ -7343,7 +7360,7 @@ msgid ""
 "from the episodes themselves."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:763
+#: includes/payment/class-jws-payment-checkout.php:791
 msgid "What's included"
 msgstr ""
 
@@ -7384,7 +7401,7 @@ msgstr ""
 msgid "WooCommerce"
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:912
+#: includes/payment/class-jws-payment-checkout.php:951
 msgid "WooCommerce checkout"
 msgstr ""
 
@@ -7422,7 +7439,7 @@ msgstr ""
 msgid "Year"
 msgstr ""
 
-#: includes/payment/class-jws-payment-items.php:357
+#: includes/payment/class-jws-payment-items.php:360
 msgid "year"
 msgstr ""
 
@@ -7508,13 +7525,13 @@ msgid "You do not have permission to add post to this collection"
 msgstr ""
 
 #. %d: number of days the rental lasts.
-#: includes/payment/class-jws-payment-checkout.php:1201
+#: includes/payment/class-jws-payment-checkout.php:1240
 msgid "You have %d day to finish it once you start watching."
 msgid_plural "You have %d days to finish it once you start watching."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/payment/class-jws-payment-coupons.php:275
+#: includes/payment/class-jws-payment-coupons.php:290
 msgid "You have already used this coupon."
 msgstr ""
 
@@ -7575,7 +7592,7 @@ msgid "Your balance"
 msgstr ""
 
 #. %s: the wallet balance after this purchase.
-#: includes/payment/class-jws-payment-checkout.php:1178
+#: includes/payment/class-jws-payment-checkout.php:1217
 #, php-format
 msgid "Your balance is now %s coins."
 msgstr ""
@@ -7600,7 +7617,7 @@ msgstr ""
 msgid "Your connection dropped. Hang on."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:710
+#: includes/payment/class-jws-payment-checkout.php:738
 msgid "Your coupon covers the full price, so no payment is needed."
 msgstr ""
 
@@ -7686,7 +7703,7 @@ msgid ""
 "history and lists, and come back when you change your plan."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1197
+#: includes/payment/class-jws-payment-checkout.php:1236
 msgid "Your rental is ready to watch"
 msgstr ""
 
@@ -7712,7 +7729,7 @@ msgstr ""
 msgid "Yours to keep. Watch any time."
 msgstr ""
 
-#: includes/payment/class-jws-payment-checkout.php:1210
+#: includes/payment/class-jws-payment-checkout.php:1249
 msgid "Yours to watch any time, as often as you like."
 msgstr ""
 

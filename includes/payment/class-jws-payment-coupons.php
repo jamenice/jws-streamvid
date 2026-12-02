@@ -114,13 +114,22 @@ class Jws_Payment_Coupons {
 		}
 
 		/*
-		 * Nothing to pay today, on a plan that bills again later. Stripe would
-		 * answer with a setup flow instead of a payment, and WooCommerce and
-		 * the redirect gateways cannot start a renewal they never charged for,
-		 * so this is refused rather than half-supported.
+		 * Nothing to pay today, on a plan that bills again later: a free first
+		 * billing period. Only a gateway that can delay its first charge can
+		 * start that (see Jws_Payment_Gateway::trials()). Stripe would answer
+		 * with a setup flow instead of a payment, and WooCommerce and the
+		 * other redirect gateways cannot start a renewal they never charged
+		 * for, so when no switched-on method can take it the code is refused
+		 * rather than half-supported.
 		 */
 		if ( (float) $result['amount'] <= 0 && ! empty( $result['recurring'] ) && (float) $result['renew'] > 0 ) {
-			return new WP_Error( 'jws_coupon_trial', esc_html__( 'This code makes the first payment of a renewing plan free, which this checkout cannot take. Please use another code.', 'jws_streamvid' ) );
+
+			$result['amount'] = 0.0;
+			$result['trial']  = true;
+
+			if ( ! Jws_Payment_Checkout::has_method_for( $result ) ) {
+				return new WP_Error( 'jws_coupon_trial', esc_html__( 'This code makes the first payment of a renewing plan free, which this checkout cannot take. Please use another code.', 'jws_streamvid' ) );
+			}
 		}
 
 		$result['fingerprint'] = Jws_Payment_Items::fingerprint( $result );
@@ -128,9 +137,15 @@ class Jws_Payment_Coupons {
 		return $result;
 	}
 
-	/** Whether an item from apply() costs nothing today. */
+	/**
+	 * Whether an item from apply() costs nothing today and needs no gateway.
+	 *
+	 * A free first period of a renewing plan also costs nothing today, but
+	 * it still goes through a gateway so the renewals that follow can be
+	 * billed, so it is not free in this sense.
+	 */
 	public static function is_free( array $item ) {
-		return ! empty( $item['coupon'] ) && (float) $item['amount'] <= 0;
+		return ! empty( $item['coupon'] ) && (float) $item['amount'] <= 0 && empty( $item['trial'] );
 	}
 
 	/* ---------------------------------------------------------------------- */
