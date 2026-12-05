@@ -257,6 +257,13 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
 
                 <div id="jws_yt_preview_table_wrap"></div>
                 <div id="jws_yt_pagination" class="jws-yt-pagination"></div>
+                <div id="jws_yt_load_more_wrap" class="jws-yt-load-more" style="display:none;">
+                    <button type="button" id="jws_yt_load_more_btn" class="jws-yt-btn jws-yt-btn-ghost">
+                        <span class="dashicons dashicons-update"></span>
+                        <span id="jws_yt_load_more_label"><?php esc_html_e( 'Load more (older videos)', 'streamvid' ); ?></span>
+                    </button>
+                    <span id="jws_yt_loaded_info" class="jws-yt-hint"></span>
+                </div>
             </div>
 
             <!-- Import Log -->
@@ -396,6 +403,8 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
 .jws-yt-page-btn.active { background:#2271b1; border-color:#2271b1; color:#fff; }
 .jws-yt-page-btn[disabled] { opacity:.4; cursor:not-allowed; }
 .jws-yt-page-info { font-size:12px; color:#8c8f94; margin-left:4px; }
+.jws-yt-load-more { display:flex; align-items:center; gap:10px; padding:10px 14px; border-top:1px solid #f0f0f1; flex-wrap:wrap; }
+.jws-yt-load-more .jws-yt-hint { display:inline; }
 
 /* ── Status ── */
 .jws-yt-status-imported { color:#00a32a; font-weight:600; }
@@ -431,6 +440,9 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
     var selectedIds  = {};
     var currentPage  = 1;
     var saveTimer    = null;
+    var nextToken    = '';   // YouTube nextPageToken of the last loaded page
+    var totalResults = 0;    // videos in the channel / playlist
+    var loadParams   = null; // source used by Load videos, reused by Load more
 
     var sourceHints = {
         channel_id:       '<?php echo esc_js( __( 'e.g. UCxxxxxxxxxxxxxxxxxxxxxx', 'streamvid' ) ); ?>',
@@ -571,12 +583,16 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
 
         $.post(ajaxUrl, $.extend({ action:'jws_yt_fetch_preview', nonce:nonce }, p))
             .done(function(r) {
-                if (r.success && r.data.length) {
-                    previewData = r.data;
-                    selectedIds = {};
+                if (r.success && r.data.items && r.data.items.length) {
+                    loadParams   = p;
+                    previewData  = r.data.items;
+                    nextToken    = r.data.next_page_token || '';
+                    totalResults = parseInt(r.data.total_results, 10) || previewData.length;
+                    selectedIds  = {};
                     $.each(previewData, function(i,v) { selectedIds[v.video_id] = true; });
                     currentPage = 1;
                     applyFilter();
+                    updateLoadMore();
                     $('#jws_yt_preview_section').show();
                     updateBar();
                 } else if (r.success) {
@@ -590,6 +606,48 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
             .fail(function() { showNotice('error','<?php echo esc_js( __( 'Request failed.', 'streamvid' ) ); ?>'); $('#jws_yt_empty_state').show(); })
             .always(function() { setLoading(false); });
     });
+
+    // ── Load more (next page of the same channel / playlist) ──
+    $('#jws_yt_load_more_btn').on('click', function() {
+        if (!nextToken || !loadParams) return;
+        var $b = $(this).prop('disabled', true);
+        setLoading(true);
+
+        $.post(ajaxUrl, $.extend({ action:'jws_yt_fetch_preview', nonce:nonce }, loadParams, { page_token:nextToken }))
+            .done(function(r) {
+                if (!r.success) { showNotice('error', escHtml(r.data || '<?php echo esc_js( __( 'Unknown error.', 'streamvid' ) ); ?>')); return; }
+
+                var known = {}, added = 0;
+                $.each(previewData, function(i,v) { known[v.video_id] = true; });
+                $.each(r.data.items || [], function(i,v) {
+                    if (known[v.video_id]) return;
+                    previewData.push(v);
+                    selectedIds[v.video_id] = true;
+                    added++;
+                });
+
+                nextToken = r.data.next_page_token || '';
+                if (r.data.total_results) totalResults = parseInt(r.data.total_results, 10) || totalResults;
+
+                // Open the page where the new videos start.
+                var pp = parseInt($('#jws_yt_filter_perpage').val()) || 20;
+                applyFilter();
+                if (added) currentPage = Math.max(1, Math.ceil((filteredData.length - added + 1) / pp));
+                renderPage();
+                updateLoadMore();
+                updateBar();
+            })
+            .fail(function() { showNotice('error','<?php echo esc_js( __( 'Request failed.', 'streamvid' ) ); ?>'); })
+            .always(function() { setLoading(false); $b.prop('disabled', false); });
+    });
+
+    function updateLoadMore() {
+        var info = '<?php echo esc_js( __( 'Loaded %1$s of %2$s videos', 'streamvid' ) ); ?>'
+            .replace('%1$s', previewData.length).replace('%2$s', Math.max(totalResults, previewData.length));
+        $('#jws_yt_loaded_info').text(info);
+        $('#jws_yt_load_more_btn').toggle(!!nextToken);
+        $('#jws_yt_load_more_wrap').toggle(!!nextToken || totalResults > previewData.length);
+    }
 
     // ── Filter ──
     $('#jws_yt_filter_text').on('input', function() { currentPage=1; applyFilter(); });
@@ -694,23 +752,50 @@ $is_playlist_mode = ( $is_tv && $saved['playlist_mode'] === '1' );
 
     // ── Import ──
     $('#jws_yt_import_btn').on('click',function(){
-        var sel=[]; $.each(selectedIds,function(id,v){if(v)sel.push(id);});
+        // In preview order, so episodes are numbered the way the list shows them.
+        var sel=[]; $.each(previewData,function(i,v){if(selectedIds[v.video_id])sel.push(v.video_id);});
         if(!sel.length) return;
         if(!confirm('<?php echo esc_js(__('Import','streamvid')); ?> '+sel.length+' <?php echo esc_js(__('video(s)?','streamvid')); ?>')) return;
-        var p=$.extend(collectParams(),collectTargetParams()); p.selected_ids=sel;
-        setLoading(true); $('#jws_yt_log_section').hide(); $(this).prop('disabled',true);
-        $.post(ajaxUrl,$.extend({action:'jws_yt_run_import',nonce:nonce},p))
-            .done(function(r){
-                if(r.success){
-                    renderLog(r.data); $('#jws_yt_log_section').show();
-                    // Refresh the episode counts in the Season select.
-                    if(parseInt($('#yt_target_show').val(),10)) $('#yt_target_show').trigger('change');
-                    showNotice('success','<?php echo esc_js(__('Import complete —','streamvid')); ?> '+(r.data.total||0)+' <?php echo esc_js(__('items processed.','streamvid')); ?>');
-                    $('html,body').animate({scrollTop:$('#jws_yt_log_section').offset().top-60},400);
-                } else { showNotice('error',r.data||'<?php echo esc_js(__('Import failed.','streamvid')); ?>'); }
-            })
-            .fail(function(){showNotice('error','<?php echo esc_js(__('Request failed.','streamvid')); ?>');})
-            .always(function(){setLoading(false);$('#jws_yt_import_btn').prop('disabled',false);});
+        // Sent in batches, so a long list does not run past the PHP time limit
+        // (each video downloads its thumbnail).
+        var BATCH=10, batches=[];
+        for(var i=0;i<sel.length;i+=BATCH) batches.push(sel.slice(i,i+BATCH));
+        var base=$.extend(collectParams(),collectTargetParams());
+        var result={log:[],total:0};
+        var $btn=$(this).prop('disabled',true);
+        setLoading(true); $('#jws_yt_log_section').hide();
+
+        function finish(error){
+            setLoading(false); $btn.prop('disabled',false);
+            $('#jws_yt_import_btn_label').text('<?php echo esc_js(__('Import Selected','streamvid')); ?>');
+            result.total=result.log.length;
+            if(result.log.length){ renderLog(result); $('#jws_yt_log_section').show(); }
+            // Refresh the episode counts in the Season select.
+            if(parseInt($('#yt_target_show').val(),10)) $('#yt_target_show').trigger('change');
+            if(error){ showNotice('error',escHtml(error)); return; }
+            showNotice('success','<?php echo esc_js(__('Import complete —','streamvid')); ?> '+result.total+' <?php echo esc_js(__('items processed.','streamvid')); ?>');
+            if(result.log.length) $('html,body').animate({scrollTop:$('#jws_yt_log_section').offset().top-60},400);
+        }
+
+        function runBatch(n){
+            if(n>=batches.length){ finish(); return; }
+            $('#jws_yt_import_btn_label').text('<?php echo esc_js(__('Importing…','streamvid')); ?> '+Math.min((n+1)*BATCH,sel.length)+'/'+sel.length);
+            $.post(ajaxUrl,$.extend({action:'jws_yt_run_import',nonce:nonce},base,{selected_ids:batches[n]}))
+                .done(function(r){
+                    if(!r.success){ finish(r.data||'<?php echo esc_js(__('Import failed.','streamvid')); ?>'); return; }
+                    result.log=result.log.concat(r.data.log||[]);
+                    if(r.data.show_id){
+                        // Later batches go to the show and season the first one used or created.
+                        result.show_id=r.data.show_id; result.show_url=r.data.show_url;
+                        result.show_title=r.data.show_title; result.season_name=r.data.season_name;
+                        base.target_show_id=r.data.show_id;
+                        base.target_season=String(r.data.season_index);
+                    }
+                    runBatch(n+1);
+                })
+                .fail(function(){ finish('<?php echo esc_js(__('Request failed.','streamvid')); ?>'); });
+        }
+        runBatch(0);
     });
 
     $('#jws_yt_log_close').on('click',function(){

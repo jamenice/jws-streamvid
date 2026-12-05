@@ -18,6 +18,14 @@ class Jws_Streamvid_Youtube_Import {
     const YT_API_BASE = 'https://www.googleapis.com/youtube/v3/';
 
     /**
+     * Paging info of the last fetch_youtube_videos() call:
+     * next_page_token ('' on the last page) and total_results.
+     *
+     * @var array
+     */
+    private $last_page = array( 'next_page_token' => '', 'total_results' => 0 );
+
+    /**
      * Register admin menu and AJAX hooks
      */
     public function __construct() {
@@ -140,10 +148,15 @@ class Jws_Streamvid_Youtube_Import {
             wp_send_json_error( __( 'API Key and source value are required.', 'streamvid' ) );
         }
 
+        // Token of the next page, sent by the Load more button.
+        $page_token = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) ( $_POST['page_token'] ?? '' ) );
+
+        $this->last_page = array( 'next_page_token' => '', 'total_results' => 0 );
+
         if ( $source === 'video_url' ) {
             $items = $this->fetch_by_video_ids( $api_key, $source_val );
         } else {
-            $items = $this->fetch_youtube_videos( $api_key, $source, $source_val, $max );
+            $items = $this->fetch_youtube_videos( $api_key, $source, $source_val, $max, $page_token );
         }
 
         if ( is_wp_error( $items ) ) {
@@ -162,7 +175,11 @@ class Jws_Streamvid_Youtube_Import {
         }
         unset( $item );
 
-        wp_send_json_success( $items );
+        wp_send_json_success( array(
+            'items'           => $items,
+            'next_page_token' => $this->last_page['next_page_token'],
+            'total_results'   => $source === 'video_url' ? count( $items ) : (int) $this->last_page['total_results'],
+        ) );
     }
 
     // =========================================================
@@ -193,7 +210,20 @@ class Jws_Streamvid_Youtube_Import {
             $post_type = 'videos';
         }
 
-        if ( $source === 'video_url' ) {
+        // Selected IDs can come from any page loaded with Load more, so they are
+        // fetched by ID, in the order of the preview list.
+        $selected_ids = isset( $_POST['selected_ids'] ) && is_array( $_POST['selected_ids'] )
+            ? array_values( array_unique( array_filter(
+                array_map( 'sanitize_text_field', wp_unslash( $_POST['selected_ids'] ) ),
+                function( $id ) {
+                    return (bool) preg_match( '/^[a-zA-Z0-9_-]{11}$/', $id );
+                }
+            ) ) )
+            : array();
+
+        if ( ! empty( $selected_ids ) ) {
+            $items = $this->fetch_videos_by_ids( $api_key, $selected_ids );
+        } elseif ( $source === 'video_url' ) {
             $items = $this->fetch_by_video_ids( $api_key, $source_val );
         } else {
             $items = $this->fetch_youtube_videos( $api_key, $source, $source_val, $max );
@@ -204,17 +234,6 @@ class Jws_Streamvid_Youtube_Import {
         }
 
         $log = array();
-
-        // Filter to selected IDs if provided
-        $selected_ids = isset( $_POST['selected_ids'] ) && is_array( $_POST['selected_ids'] )
-            ? array_map( 'sanitize_text_field', $_POST['selected_ids'] )
-            : array();
-
-        if ( ! empty( $selected_ids ) ) {
-            $items = array_values( array_filter( $items, function( $item ) use ( $selected_ids ) {
-                return in_array( $item['video_id'], $selected_ids, true );
-            } ) );
-        }
 
         // === Playlist mode: episodes inside one tv_show, new or existing, any season ===
         if ( $playlist_mode && $post_type === 'tv_shows' ) {
@@ -351,9 +370,10 @@ class Jws_Streamvid_Youtube_Import {
      * @param string $source       'channel_id' | 'playlist_id' | 'channel_username'
      * @param string $source_value
      * @param int    $max
+     * @param string $page_token nextPageToken of the previous page, '' for the first page.
      * @return array|WP_Error
      */
-    private function fetch_youtube_videos( $api_key, $source, $source_value, $max = 20 ) {
+    private function fetch_youtube_videos( $api_key, $source, $source_value, $max = 20, $page_token = '' ) {
 
         // Resolve channel to uploads playlist
         if ( $source === 'channel_id' ) {
@@ -375,12 +395,18 @@ class Jws_Streamvid_Youtube_Import {
         }
 
         // Fetch playlist items — use http_build_query to avoid encoding issues
-        $url = self::YT_API_BASE . 'playlistItems?' . http_build_query( array(
+        $query = array(
             'part'       => 'snippet',
             'playlistId' => $playlist_id,
             'maxResults' => $max,
             'key'        => $api_key,
-        ) );
+        );
+
+        if ( '' !== $page_token ) {
+            $query['pageToken'] = $page_token;
+        }
+
+        $url = self::YT_API_BASE . 'playlistItems?' . http_build_query( $query );
 
         $response = wp_remote_get( $url, array( 'timeout' => 20 ) );
 
@@ -396,6 +422,11 @@ class Jws_Streamvid_Youtube_Import {
             $reason = $body['error']['errors'][0]['reason'] ?? '';
             return new WP_Error( 'yt_api_error', sprintf( '[HTTP %d] %s%s', $http_code, $msg, $reason ? " (reason: $reason)" : '' ) );
         }
+
+        $this->last_page = array(
+            'next_page_token' => (string) ( $body['nextPageToken'] ?? '' ),
+            'total_results'   => (int) ( $body['pageInfo']['totalResults'] ?? 0 ),
+        );
 
         $videos = array();
 
@@ -461,56 +492,73 @@ class Jws_Streamvid_Youtube_Import {
             }
         }
 
-        $video_ids = array_unique( $video_ids );
+        $video_ids = array_values( array_unique( $video_ids ) );
 
         if ( empty( $video_ids ) ) {
             return new WP_Error( 'no_ids', __( 'No valid YouTube video IDs found in input. Paste YouTube URLs or 11-character video IDs.', 'streamvid' ) );
         }
 
-        $url = self::YT_API_BASE . 'videos?' . http_build_query( array(
-            'part' => 'snippet,contentDetails',
-            'id'   => implode( ',', $video_ids ),
-            'key'  => $api_key,
-        ) );
+        return $this->fetch_videos_by_ids( $api_key, $video_ids );
+    }
 
-        $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    /**
+     * Fetch video data for a list of video IDs, 50 per API call, in the order given.
+     *
+     * @param string   $api_key
+     * @param string[] $video_ids
+     * @return array|WP_Error
+     */
+    private function fetch_videos_by_ids( $api_key, $video_ids ) {
+        $found = array();
 
-        if ( is_wp_error( $response ) ) return $response;
+        foreach ( array_chunk( $video_ids, 50 ) as $chunk ) {
+            $url = self::YT_API_BASE . 'videos?' . http_build_query( array(
+                'part' => 'snippet,contentDetails',
+                'id'   => implode( ',', $chunk ),
+                'key'  => $api_key,
+            ) );
 
-        $http_code = wp_remote_retrieve_response_code( $response );
-        $body      = json_decode( wp_remote_retrieve_body( $response ), true );
+            $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
 
-        if ( isset( $body['error'] ) ) {
-            $msg    = $body['error']['message'] ?? 'YouTube API error';
-            $reason = $body['error']['errors'][0]['reason'] ?? '';
-            return new WP_Error( 'yt_api_error', sprintf( '[HTTP %d] %s%s', $http_code, $msg, $reason ? " (reason: $reason)" : '' ) );
+            if ( is_wp_error( $response ) ) return $response;
+
+            $http_code = wp_remote_retrieve_response_code( $response );
+            $body      = json_decode( wp_remote_retrieve_body( $response ), true );
+
+            if ( isset( $body['error'] ) ) {
+                $msg    = $body['error']['message'] ?? 'YouTube API error';
+                $reason = $body['error']['errors'][0]['reason'] ?? '';
+                return new WP_Error( 'yt_api_error', sprintf( '[HTTP %d] %s%s', $http_code, $msg, $reason ? " (reason: $reason)" : '' ) );
+            }
+
+            foreach ( $body['items'] ?? array() as $item ) {
+                $vid_id   = $item['id'];
+                $snippet  = $item['snippet'] ?? array();
+                $found[ $vid_id ] = array(
+                    'video_id'    => $vid_id,
+                    'title'       => $snippet['title'] ?? '',
+                    'description' => $snippet['description'] ?? '',
+                    'published'   => $snippet['publishedAt'] ?? '',
+                    'thumbnail'   => $this->best_thumbnail( $snippet['thumbnails'] ?? array() ),
+                    'url'         => 'https://www.youtube.com/watch?v=' . $vid_id,
+                    'duration'    => $this->parse_iso8601_duration( $item['contentDetails']['duration'] ?? '' ),
+                    'tags'        => $snippet['tags'] ?? array(),
+                    'category_id' => $snippet['categoryId'] ?? '',
+                );
+            }
         }
 
+        // Keep the requested order; deleted or private videos are left out.
         $videos = array();
-        foreach ( $body['items'] ?? array() as $item ) {
-            $vid_id   = $item['id'];
-            $snippet  = $item['snippet'] ?? array();
-            $duration = $this->parse_iso8601_duration( $item['contentDetails']['duration'] ?? '' );
-            $videos[] = array(
-                'video_id'    => $vid_id,
-                'title'       => $snippet['title'] ?? '',
-                'description' => $snippet['description'] ?? '',
-                'published'   => $snippet['publishedAt'] ?? '',
-                'thumbnail'   => $this->best_thumbnail( $snippet['thumbnails'] ?? array() ),
-                'url'         => 'https://www.youtube.com/watch?v=' . $vid_id,
-                'duration'    => $duration,
-                'tags'        => $snippet['tags'] ?? array(),
-                'category_id' => $snippet['categoryId'] ?? '',
-            );
+        foreach ( $video_ids as $vid_id ) {
+            if ( isset( $found[ $vid_id ] ) ) {
+                $videos[] = $found[ $vid_id ];
+            }
         }
 
         return $videos;
     }
 
-    /**
-     * Search YouTube videos by keyword (optionally within a channel).
-     *
-     * @param string $api_key
     /**
      * Get the uploads playlist ID for a channel.
      */
@@ -848,7 +896,8 @@ class Jws_Streamvid_Youtube_Import {
             'show_id'     => $show_id,
             'show_url'    => get_edit_post_link( $show_id, 'raw' ),
             'show_title'  => get_the_title( $show_id ),
-            'season_name' => $seasons[ $season_index ]['season_name'],
+            'season_name'  => $seasons[ $season_index ]['season_name'],
+            'season_index' => $season_index,
             'log'         => $log,
             'total'       => count( $log ),
         );
